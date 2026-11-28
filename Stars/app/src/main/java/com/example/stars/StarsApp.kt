@@ -196,7 +196,13 @@ fun StarsApp(notifs: Boolean = false) {
                         }
                     )
                 }
-                composable("waitlists") { PlaceholderScreen("WAITLISTS", navController) }
+                composable("waitlists") { WaitlistListScreen(navController,
+                    lotteryRepository,
+                    campsiteRepository,
+                    userRepository,
+                    currentUser)
+                }
+
                 composable("reservations") {
                     ReservationCalendarScreen(
                         navController,
