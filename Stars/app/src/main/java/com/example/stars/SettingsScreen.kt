@@ -247,7 +247,7 @@ fun SettingsScreen(navController: NavController, currentUser: UserProfile, userR
                         text = "Policies & Guidelines",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = StarsColors.OnBackground
+                        color = StarsColors.OnAccent
                     )
                 }
             }

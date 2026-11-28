@@ -189,13 +189,15 @@ fun EditProfile(navController: NavController, currentUser: UserProfile, userRepo
                             }
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = StarsColors.OnSurface,
-                            focusedContainerColor = StarsColors.OnSurface,
+                            unfocusedContainerColor = StarsColors.Background,
+                            focusedContainerColor = StarsColors.Background,
                             unfocusedTextColor = StarsColors.OnBackground,
                             focusedTextColor = StarsColors.OnBackground,
                             unfocusedLabelColor = StarsColors.OnBackground,
+                            errorContainerColor = StarsColors.Background,
+                            errorTextColor = StarsColors.OnBackground,
                             disabledTextColor = StarsColors.OnBackground,
-                            disabledContainerColor = StarsColors.OnSurface
+                            disabledContainerColor = StarsColors.Background
                         ),
                         shape = RoundedCornerShape(
                             topStart = 10.dp,

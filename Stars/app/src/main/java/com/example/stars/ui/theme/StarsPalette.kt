@@ -1,6 +1,8 @@
 package com.example.stars.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * App colors, each val has one job.
@@ -206,10 +208,113 @@ object ThemePresets {
         cancel = Color(0xFFA35F00)
     )
 
-    val all = listOf(Legacy, Light, Dark, Nebula, Moonlight, Forest, Campfire, Dune, Protanopia, Deuteranopia)
+    // tritanopia theme
+    val Tritanopia = StarsPalette(
+        name = "Tritanopia",
+        background = Color(0xFF15171C),
+        onBackground = Color(0xFFF4F4F4),
+        surface = Color(0xFF23262E),
+        onSurface = Color(0xFFFF9E9E),
+        accent1 = Color(0xFF00727A),
+        accent2 = Color(0xFFB3261E),
+        accent3 = Color(0xFF5C6670),
+        onAccent = Color(0xFFFFFFFF),
+        highlight = Color(0xFFFF8A8A),
+        onHighlight = Color(0xFF15171C),
+        muted = Color(0xFF2E323B),
+        confirm = Color(0xFF00727A),
+        cancel = Color(0xFFB3261E)
+    )
+
+    val all = listOf(Legacy, Light, Dark, Nebula, Moonlight, Forest, Campfire, Dune, Protanopia, Deuteranopia, Tritanopia)
 
     /**
-     * Finds a preset by its saved name, if it doesnt exist then the default is Moonlight
+     * Finds a preset by its saved name, if it doesnt exist then the default is Legacy
      */
-    fun byName(name: String): StarsPalette = all.find { it.name == name } ?: Moonlight
+    fun byName(name: String): StarsPalette = all.find { it.name == name } ?: Legacy
+
+
+/**
+ * Both functions below were made using Gemini - "how do i make a theme given one color in kotlin jetpack compose"
+ * date: 11/28/2026
+ */
+    const val CUSTOM = "Custom"
+
+    /**
+     * Builds a whole palette from one colour the user picked
+     * @param seed the picked colour, only its hue and saturation are used
+     * @param light true for a light background, false for a dark one
+     */
+    fun custom(seed: Color, light: Boolean): StarsPalette {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(seed.toArgb(), hsv)
+        val h = hsv[0]
+        val s = hsv[1]
+
+        return if (light) {
+            StarsPalette(
+                name = CUSTOM,
+                background = tone(h, s * 0.15f, 0.85f),
+                onBackground = tone(h, s * 0.6f, 0.02f),
+                surface = tone(h, s * 0.05f, 0.97f),
+                onSurface = tone(h, s * 0.8f, 0.04f),
+                accent1 = tone(h, s, 0.05f),
+                accent2 = tone(h, s, 0.08f),
+                accent3 = tone(h, s, 0.12f),
+                onAccent = Color.White,
+                highlight = tone(h, s, 0.15f),
+                onHighlight = Color.White,
+                muted = tone(h, s * 0.25f, 0.65f),
+                confirm = tone(h, s, 0.12f),
+                cancel = tone(h, s, 0.05f)
+            )
+        } else {
+            val background = tone(h, s * 0.7f, 0.012f)
+            StarsPalette(
+                name = CUSTOM,
+                background = background,
+                onBackground = tone(h, s * 0.08f, 0.88f),
+                surface = tone(h, s * 0.6f, 0.03f),
+                onSurface = tone(h, s * 0.4f, 0.6f),
+                accent1 = tone(h, s, 0.05f),
+                accent2 = tone(h, s, 0.08f),
+                accent3 = tone(h, s, 0.12f),
+                onAccent = Color.White,
+                highlight = tone(h, s, 0.45f),
+                onHighlight = background,
+                muted = tone(h, s * 0.5f, 0.045f),
+                confirm = tone(h, s, 0.12f),
+                cancel = tone(h, s, 0.05f)
+            )
+        }
+    }
+
+    /**
+     * Finds a colour with this hue and saturation whose brightness (luminance) is targetLum.
+     * Matching brightness instead of a fixed HSV value keeps text contrast the same for every hue
+     * (a 60% yellow is much lighter than a 60% blue). If the hue can't get that bright
+     * (like deep blue), it lowers the saturation instead.
+     */
+    private fun tone(hue: Float, saturation: Float, targetLum: Float): Color {
+        val h = hue.coerceIn(0f, 360f)
+        val s = saturation.coerceIn(0f, 1f)
+
+        if (Color.hsv(h, s, 1f).luminance() < targetLum) {
+            var lo = 0f
+            var hi = s
+            repeat(20) {
+                val mid = (lo + hi) / 2
+                if (Color.hsv(h, mid, 1f).luminance() < targetLum) hi = mid else lo = mid
+            }
+            return Color.hsv(h, lo, 1f)
+        }
+
+        var lo = 0f
+        var hi = 1f
+        repeat(20) {
+            val mid = (lo + hi) / 2
+            if (Color.hsv(h, s, mid).luminance() < targetLum) lo = mid else hi = mid
+        }
+        return Color.hsv(h, s, hi)
+    }
 }

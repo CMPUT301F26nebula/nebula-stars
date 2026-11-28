@@ -49,6 +49,7 @@ object StarsColors {
 
     // fixed colors that dont change with the theme
     val Black = Color(0xFF000000)
+    val White = Color(0xFFFFFFFF)
     val Transparent = Color(0x00FFFFFF)
 }
 
@@ -142,8 +143,12 @@ fun StarsApp(notifs: Boolean = false) {
     }
 
     // apply the user's saved theme whenever their profile loads or the theme changes
-    LaunchedEffect(currentUser.theme) {
-        StarsColors.palette = ThemePresets.byName(currentUser.theme)
+    LaunchedEffect(currentUser.theme, currentUser.customColor, currentUser.customLight) {
+        StarsColors.palette = if (currentUser.theme == ThemePresets.CUSTOM) {
+            ThemePresets.custom(Color(currentUser.customColor), currentUser.customLight)
+        } else {
+            ThemePresets.byName(currentUser.theme)
+        }
     }
 
     // only navigates, never touches currentUser
