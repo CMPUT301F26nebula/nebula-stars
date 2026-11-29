@@ -338,7 +338,8 @@ fun NotificationLotteryConfirmation(
                                         EpochRange(startDate, endDate),
                                         ReservationStatus.ACCEPTED,
                                         currentUser.id,
-                                        campsites[selectedCampsiteIndex].id
+                                        campsites[selectedCampsiteIndex].id,
+                                        lottery.id
                                     )
                                 )
 
