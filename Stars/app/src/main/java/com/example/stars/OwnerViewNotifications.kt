@@ -34,7 +34,7 @@ fun OwnerViewNotificationsScreen(navController: NavController, notificationRepos
     LaunchedEffect(Unit) {
         notifications.addAll(notificationRepository.getGlobalNotifications().filter {
             currentUser.id in it.senderIds && "Requesting Admin Status" !in it.content
-        }.sortedBy {it.timestamp })
+        }.sortedBy {it.timestamp }.distinctBy { it.timestamp/1000 })
 
     }
 
