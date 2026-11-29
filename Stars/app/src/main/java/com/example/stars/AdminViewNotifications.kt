@@ -54,7 +54,7 @@ fun AdminViewNotifications(navController: NavController, notificationRepository:
         // Header
         ScreenHeader(
             navController = navController,
-            title = "Notification Log"
+            title = "NOTIFICATIONS LOG"
         )
 
         // column for each individual user card

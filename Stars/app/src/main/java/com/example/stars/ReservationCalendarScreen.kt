@@ -21,13 +21,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -198,10 +203,11 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
                     contentColor = StarsColors.OnBackground
                 )
             ) {
-                Text(
-                    text = "<",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = null,
+                    tint = StarsColors.OnBackground,
+                    modifier = Modifier.size(24.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -216,10 +222,11 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
                     contentColor = StarsColors.OnBackground
                 )
             ) {
-                Text(
-                    text = ">",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    imageVector = Icons.Default.ArrowForward,
+                    contentDescription = null,
+                    tint = StarsColors.OnBackground,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }

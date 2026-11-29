@@ -12,16 +12,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSizeDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,13 +66,13 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
         notifications.sortBy { it.read }
     }
 
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(StarsColors.Background)
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.Top
     ) {
         // Header
         ScreenHeader(
@@ -67,14 +80,13 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
             title = "NOTIFICATIONS"
         )
 
-        StarsBackground {
-            // Content
-            Column(
-                modifier = Modifier
-                    .padding(top = 12.dp),
-                verticalArrangement = Arrangement.Top,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+        // Content
+        Column(
+            modifier = Modifier
+                .padding(top = 12.dp),
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             if (notifications.isEmpty()) {
                 Text(
                     "No notifications found",
@@ -96,8 +108,8 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
                     }
                 }
             }
-            }
         }
+
     }
 }
 
@@ -122,7 +134,6 @@ fun NotificationRow(navController: NavController, notificationRepository: Notifi
             .fillMaxWidth()
             .padding(12.dp)
             .clip(RoundedCornerShape(20.0f))
-            .background(StarsColors.Surface)
             .clickable {
                 notificationRepository.markAsRead(notification)
                 if (notification.navDestination.isNotBlank()) {
@@ -131,19 +142,28 @@ fun NotificationRow(navController: NavController, notificationRepository: Notifi
             }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Checkbox(
-                checked = collapsed,
-                onCheckedChange = { collapsed = it },
-                colors = CheckboxDefaults.colors(
-                    checkedColor = StarsColors.OnSurface,
-                    uncheckedColor = StarsColors.OnSurface,
-                    checkmarkColor = StarsColors.OnBackground,
-                    disabledCheckedColor = StarsColors.OnSurface,
-                    disabledUncheckedColor = StarsColors.OnSurface
-                ),
-                modifier = Modifier.testTag("Notifications Checkbox")
-            )
+            Button(onClick = {collapsed = !collapsed},
+                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Transparent,
+                    contentColor = StarsColors.OnSurface),
+                shape = RoundedCornerShape(0.dp)) {
+                if (collapsed){
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                else{
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
 
+
+            // show full details
             if (!collapsed) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(start = 50.dp),
@@ -194,6 +214,34 @@ fun NotificationRow(navController: NavController, notificationRepository: Notifi
                             }
                         }
                     }
+                }
+            }
+
+            // show short text and senders
+            else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 50.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+
+
+                    Text(
+                        text = notification.content,
+                        color = StarsColors.OnSurface,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        lineHeight = 20.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    Text(
+                        text = "From: " + senders.filter { it.isNotBlank() }.joinToString(", "),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

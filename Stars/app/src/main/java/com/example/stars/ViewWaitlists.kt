@@ -14,51 +14,52 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.stars.Lottery
-import kotlin.time.Clock
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import kotlin.collections.ArrayList
 
 /**
@@ -68,7 +69,8 @@ import kotlin.collections.ArrayList
 fun WaitlistListScreen(navController: NavController,
                        lotteryRepository: LotteryRepository,
                        campsiteRepository: CampsiteRepository,
-                       currentUser: UserProfile){
+                       currentUser: UserProfile,
+                       notificationRepository: NotificationRepository){
 
 
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
@@ -214,7 +216,7 @@ fun WaitlistListScreen(navController: NavController,
             }
         )
 
-        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
+        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
     }
 
 }
@@ -228,7 +230,8 @@ fun WaitlistList(navController: NavController,
                  lotteries: List<Lottery>,
                  currentUser: UserProfile,
                  campsiteRepository: CampsiteRepository,
-                 lotteryRepository: LotteryRepository){
+                 lotteryRepository: LotteryRepository,
+                 notificationRepository: NotificationRepository){
 
     // sort by closest deadline
     val sortedLotteries = lotteries.sortedBy { lottery -> lottery.deadline }
@@ -248,7 +251,8 @@ fun WaitlistList(navController: NavController,
                     lottery,
                     currentUser,
                     campsiteRepository,
-                    lotteryRepository
+                    lotteryRepository,
+                    notificationRepository
                 )
                 Spacer(modifier = Modifier.padding(8.dp))
             }
@@ -267,7 +271,8 @@ fun WaitlistRow(navController: NavController,
                 lottery: Lottery,
                 currentUser: UserProfile,
                 campsiteRepository: CampsiteRepository,
-                lotteryRepository: LotteryRepository){
+                lotteryRepository: LotteryRepository,
+                notificationRepository: NotificationRepository){
 
     // the names of the campsites in the lottery to list
     var campsiteNames by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -276,6 +281,9 @@ fun WaitlistRow(navController: NavController,
     val timeTill = formatDeadline(lottery.deadline)
 
     val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+
+    var sendNotification by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
 
 
     LaunchedEffect(Unit) {
@@ -292,7 +300,7 @@ fun WaitlistRow(navController: NavController,
 
 
 
-    Card(modifier = Modifier.heightIn(max = 200.dp).widthIn(max = 320.dp),
+    Card(modifier = Modifier.heightIn(max = 500.dp).widthIn(max = 320.dp),
         colors = CardDefaults.cardColors(containerColor = StarsColors.Surface),
         onClick = {navController.navigate("waitlist details/${lottery.id}")}){
 
@@ -451,6 +459,9 @@ fun WaitlistRow(navController: NavController,
                     }
 
                 }
+
+                SendLotteryNotification(lottery, currentUser, notificationRepository)
+
             }
 
         }
@@ -467,7 +478,8 @@ fun WaitlistDetails(navController: NavController,
                     lotteryID: String,
                     currentUser: UserProfile,
                     campsiteRepository: CampsiteRepository,
-                    lotteryRepository: LotteryRepository){
+                    lotteryRepository: LotteryRepository,
+                    notificationRepository: NotificationRepository){
 
     var lottery by remember { mutableStateOf<Lottery?>(null) }
 
@@ -732,6 +744,9 @@ fun WaitlistDetails(navController: NavController,
                             }
 
                         }
+
+                        SendLotteryNotification(lottery!!, currentUser, notificationRepository)
+
                     }
 
                 }
@@ -746,7 +761,8 @@ fun WaitlistDetails(navController: NavController,
 fun OwnerViewOwnLotteries(navController: NavController,
                           lotteryRepository: LotteryRepository,
                           campsiteRepository: CampsiteRepository,
-                          currentUser: UserProfile){
+                          currentUser: UserProfile,
+                          notificationRepository: NotificationRepository){
 
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
@@ -782,12 +798,110 @@ fun OwnerViewOwnLotteries(navController: NavController,
             navController = navController, title = "LOTTERIES"
         )
 
-        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
+        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
     }
 
 }
 
 
+/**
+ * let's the owners send entrants notifications.
+ */
+@Composable
+fun SendLotteryNotification(lottery: Lottery, currentUser: UserProfile, notificationRepository: NotificationRepository){
+
+    var showNotification by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+
+    var buttonName by remember { mutableStateOf("") }
+    var padd by remember { mutableStateOf(12.dp) }
+
+    if (!showNotification){
+        buttonName = "Send Notification"
+        padd = 12.dp
+    }
+    else {
+        buttonName = "Hide Notification"
+        padd = 0.dp
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+
+        Button(
+            onClick = { showNotification = !showNotification },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = padd),
+            colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
+            shape = RoundedCornerShape(5.dp)
+        ) {
+            Text(
+                buttonName,
+                style = MaterialTheme.typography.titleLarge,
+                color = StarsColors.OnAccent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (showNotification) {
+            OutlinedTextField(
+                value = message,
+                onValueChange = { message = it },
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = StarsColors.OnSurface,
+                    focusedContainerColor = StarsColors.OnSurface,
+                    unfocusedTextColor = StarsColors.OnBackground,
+                    focusedTextColor = StarsColors.OnBackground,
+                    unfocusedLabelColor = StarsColors.OnBackground,
+                    focusedLabelColor = StarsColors.OnBackground
+                ),
+                shape = RoundedCornerShape(
+                    topStart = 10.dp,
+                    topEnd = 10.dp,
+                    bottomStart = 10.dp,
+                    bottomEnd = 30.dp
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("sendNotification").padding(12.dp),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+            )
+
+
+            val scope = rememberCoroutineScope()
+            Button(onClick = {scope.launch {
+
+                    for (user in lottery.entrantIDs) {
+                        notificationRepository.sendNotification(
+                            Notification(
+                                UUID.randomUUID().toString(),
+                                userId = user,
+                                content = message,
+                                navDestination = "waitlist details/${lottery.id}",
+                                senderIds = listOf(currentUser.id)
+                            )
+                        )
+                    }
+                    showNotification = !showNotification
+                    message = ""
+                }
+            },
+                shape = RoundedCornerShape(5.dp),
+                colors = ButtonDefaults.buttonColors(StarsColors.Confirm, StarsColors.OnAccent),
+                modifier = Modifier.testTag("Send").padding(horizontal = 12.dp)) {
+                Text("Send",textAlign = TextAlign.Center, maxLines = 1, autoSize = TextAutoSize.StepBased(
+                    minFontSize = 1.sp,
+                    maxFontSize = 24.sp,
+                    stepSize = 1.sp
+                ),
+                    color = StarsColors.OnAccent)
+            }
+
+            Spacer(modifier = Modifier.padding(4.dp))
+
+        }
+    }
+}
 
 
 /*

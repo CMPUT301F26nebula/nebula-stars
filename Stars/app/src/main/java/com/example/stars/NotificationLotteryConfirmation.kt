@@ -13,13 +13,24 @@ import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
@@ -40,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import java.util.UUID
 import kotlin.math.max
@@ -60,7 +73,6 @@ import kotlin.math.min
  * NOTE: does not make a cancelled reservation since no reservation existed to be cancelled
  * NOTE: does not send a confirmation notification of cancellation
  */
-@OptIn(ExperimentalGridApi::class)
 @Composable
 fun NotificationLotteryConfirmation(
     navController: NavController,
@@ -166,10 +178,11 @@ fun NotificationLotteryConfirmation(
                             contentColor = StarsColors.OnBackground
                         )
                     ) {
-                        Text(
-                            text = "<",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
+                        Icon(
+                            imageVector = Icons.Default.ArrowBack,
+                            contentDescription = null,
+                            tint = StarsColors.OnBackground,
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
@@ -199,10 +212,12 @@ fun NotificationLotteryConfirmation(
                             contentColor = StarsColors.OnBackground
                         )
                     ) {
-                        Text(
-                            text = ">",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
+
+                        Icon(
+                            imageVector = Icons.Default.ArrowForward,
+                            contentDescription = null,
+                            tint = StarsColors.OnBackground,
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
@@ -279,7 +294,7 @@ fun NotificationLotteryConfirmation(
                         //enabled = (startDate.timeInMillis > 0 && endDate.timeInMillis > 0),
                         enabled = (startDate > 0 && endDate > 0),
                         shape = RoundedCornerShape(
-                            15.dp
+                            5.dp
                         ),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StarsColors.Confirm,
@@ -297,7 +312,7 @@ fun NotificationLotteryConfirmation(
                             decline = true
                         },
                         shape = RoundedCornerShape(
-                            15.dp
+                            5.dp
                         ),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StarsColors.Cancel,
@@ -308,102 +323,150 @@ fun NotificationLotteryConfirmation(
                         Text("Decline")
                     }
                 } else {
-                    Button(
-                        onClick = {
-                            if (accept) {
-                                val reservationId = Reservation.uniqueIdFrom(
-                                    currentUser.id,
-                                    campsites[selectedCampsiteIndex].id,
-                                    EpochRange(startDate, endDate)
-                                )
 
-                                lotteryRepository.addOrUpdate(
-                                    Lottery(
-                                        id = lottery.id,
-                                        ownerIDs = lottery.ownerIDs,
-                                        campsiteIDs = lottery.campsiteIDs,
-                                        timePeriod = lottery.timePeriod,
-                                        deadline = lottery.deadline,
-                                        numWinners = lottery.numWinners,
-                                        entrantIDs = lottery.entrantIDs,
-                                        waitlistCapacity = lottery.waitlistCapacity,
-                                        pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
-                                        confirmedIDs = (lottery.confirmedIDs + currentUser.id)
+                    Dialog(
+                        onDismissRequest = {},
+                        properties = DialogProperties(usePlatformDefaultWidth = false),
+                        content = {
+                        Card(modifier = Modifier.padding(16.dp)){
+                            Column() {
+
+                                Row(
+                                    Modifier.fillMaxWidth().background(color = StarsColors.Accent2)
+                                ) {
+                                    Text(
+                                        "Rules",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = StarsColors.OnAccent,
+                                        modifier = Modifier.padding(12.dp)
                                     )
-                                )
+                                }
 
-                                reservationRepository.addOrUpdate(
-                                    Reservation(
-                                        reservationId,
-                                        EpochRange(startDate, endDate),
-                                        ReservationStatus.ACCEPTED,
-                                        currentUser.id,
-                                        campsites[selectedCampsiteIndex].id
-                                    )
-                                )
+                                LazyColumn(modifier = Modifier.padding(horizontal = 10.dp, vertical = 0.dp)
+                                    .height(167.dp)) {
+                                    item { Text(campsites[selectedCampsiteIndex].rules,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,) }
+                                }
 
-                                // Send reservation csv
-                                notificationRepository.sendNotification(
-                                    Notification(
-                                        UUID.randomUUID().toString(),
-                                        userId = currentUser.id,
-                                        content = "Reservation made for ${campsites[selectedCampsiteIndex].title} " +
-                                                "from ${SimpleDateFormat.getDateInstance().format(startDate)} " +
-                                                "to ${SimpleDateFormat.getDateInstance().format(endDate)}",
-                                        navDestination = "reservation csv/${Uri.encode(reservationId)}",
-                                        senderIds = lottery.ownerIDs,
-                                    )
-                                )
+                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween) {
 
-                            } else if (decline) {
-                                lotteryRepository.addOrUpdate(
-                                    Lottery(
-                                        id = lottery.id,
-                                        ownerIDs = lottery.ownerIDs,
-                                        campsiteIDs = lottery.campsiteIDs,
-                                        timePeriod = lottery.timePeriod,
-                                        deadline = lottery.deadline,
-                                        numWinners = lottery.numWinners,
-                                        entrantIDs = lottery.entrantIDs.filter { it != currentUser.id },
-                                        waitlistCapacity = lottery.waitlistCapacity,
-                                        pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
-                                        confirmedIDs = lottery.confirmedIDs
-                                    )
-                                )
+                                    Button(
+                                        onClick = {
+                                            if (accept) {
+                                                val reservationId = Reservation.uniqueIdFrom(
+                                                    currentUser.id,
+                                                    campsites[selectedCampsiteIndex].id,
+                                                    EpochRange(startDate, endDate)
+                                                )
 
-                                notificationRepository.redrawLottery(lottery.id)
+                                                lotteryRepository.addOrUpdate(
+                                                    Lottery(
+                                                        id = lottery.id,
+                                                        ownerIDs = lottery.ownerIDs,
+                                                        campsiteIDs = lottery.campsiteIDs,
+                                                        timePeriod = lottery.timePeriod,
+                                                        deadline = lottery.deadline,
+                                                        numWinners = lottery.numWinners,
+                                                        entrantIDs = lottery.entrantIDs,
+                                                        waitlistCapacity = lottery.waitlistCapacity,
+                                                        pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
+                                                        confirmedIDs = (lottery.confirmedIDs + currentUser.id)
+                                                    )
+                                                )
+
+                                                reservationRepository.addOrUpdate(
+                                                    Reservation(
+                                                        reservationId,
+                                                        EpochRange(startDate, endDate),
+                                                        ReservationStatus.ACCEPTED,
+                                                        currentUser.id,
+                                                        campsites[selectedCampsiteIndex].id
+                                                    )
+                                                )
+
+                                                // Send reservation csv
+                                                notificationRepository.sendNotification(
+                                                    Notification(
+                                                        UUID.randomUUID().toString(),
+                                                        userId = currentUser.id,
+                                                        content = "Reservation made for ${campsites[selectedCampsiteIndex].title} " +
+                                                                "from ${
+                                                                    SimpleDateFormat.getDateInstance()
+                                                                        .format(startDate)
+                                                                } " +
+                                                                "to ${
+                                                                    SimpleDateFormat.getDateInstance()
+                                                                        .format(endDate)
+                                                                }",
+                                                        navDestination = "reservation csv/${
+                                                            Uri.encode(
+                                                                reservationId
+                                                            )
+                                                        }",
+                                                        senderIds = lottery.ownerIDs,
+                                                    )
+                                                )
+
+                                            } else if (decline) {
+                                                lotteryRepository.addOrUpdate(
+                                                    Lottery(
+                                                        id = lottery.id,
+                                                        ownerIDs = lottery.ownerIDs,
+                                                        campsiteIDs = lottery.campsiteIDs,
+                                                        timePeriod = lottery.timePeriod,
+                                                        deadline = lottery.deadline,
+                                                        numWinners = lottery.numWinners,
+                                                        entrantIDs = lottery.entrantIDs.filter { it != currentUser.id },
+                                                        waitlistCapacity = lottery.waitlistCapacity,
+                                                        pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
+                                                        confirmedIDs = lottery.confirmedIDs
+                                                    )
+                                                )
+
+                                                notificationRepository.redrawLottery(lottery.id)
+                                            }
+
+                                            navController.popBackStack()
+                                        },
+                                        shape = RoundedCornerShape(
+                                            5.dp
+                                        ),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = StarsColors.Confirm,
+                                            contentColor = StarsColors.OnAccent
+                                        ),
+                                        border = BorderStroke(2.dp, StarsColors.OnBackground)
+                                    ) {
+                                        Text("Confirm")
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            accept = false
+                                            decline = false
+                                        },
+                                        shape = RoundedCornerShape(
+                                            5.dp
+                                        ),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = StarsColors.Accent1,
+                                            contentColor = StarsColors.OnAccent
+                                        ),
+                                        border = BorderStroke(2.dp, StarsColors.OnBackground)
+                                    ) {
+                                        Text("Cancel")
+                                    }
+                                }
+
                             }
 
-                            navController.popBackStack()
-                        },
-                        shape = RoundedCornerShape(
-                            15.dp
-                        ),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StarsColors.Confirm,
-                            contentColor = StarsColors.OnAccent
-                        ),
-                        border = BorderStroke(2.dp, StarsColors.OnBackground)
-                    ) {
-                        Text("Confirm")
+                        }
                     }
 
-                    Button(
-                        onClick = {
-                            accept = false
-                            decline = false
-                        },
-                        shape = RoundedCornerShape(
-                            15.dp
-                        ),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StarsColors.Accent1,
-                            contentColor = StarsColors.OnAccent
-                        ),
-                        border = BorderStroke(2.dp, StarsColors.OnBackground)
-                    ) {
-                        Text("Cancel")
-                    }
+                    )
                 }
             }
         } else {

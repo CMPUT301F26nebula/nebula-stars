@@ -95,7 +95,8 @@ fun CampsiteDetailsScreen(
     imageRepo: ImageRepository,
     userRepository: UserRepository,
     lotteryRepository: LotteryRepository,
-    reservationRepository: ReservationRepository
+    reservationRepository: ReservationRepository,
+    notificationRepository: NotificationRepository
 ) {
 
     // get the campsite owner
@@ -184,6 +185,7 @@ fun CampsiteDetailsScreen(
     )
 
 
+    // show the list of lotteries that this site is in
     if (showLotteries){
         Dialog(
             onDismissRequest = { showLotteries = false },
@@ -193,7 +195,7 @@ fun CampsiteDetailsScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = StarsColors.Background
                     ),
-                    modifier = Modifier.widthIn(max = 380.dp).heightIn(max = 800.dp).padding(12.dp)
+                    modifier = Modifier.widthIn(max = 350.dp).heightIn(max = 2000.dp).padding(12.dp)
 
                 ) {
 
@@ -202,7 +204,8 @@ fun CampsiteDetailsScreen(
                         lotteries,
                         currentUser,
                         campsiteRepository,
-                        lotteryRepository
+                        lotteryRepository,
+                        notificationRepository
                     )
 
                 }

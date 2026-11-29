@@ -55,7 +55,7 @@ fun HomeTile(navController: NavController, data: HomeButtonData, color: Color, m
             color = StarsColors.OnAccent,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }

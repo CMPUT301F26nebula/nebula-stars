@@ -215,13 +215,15 @@ fun StarsApp(notifs: Boolean = false) {
                 composable("waitlists") { WaitlistListScreen(navController,
                     lotteryRepository,
                     campsiteRepository,
-                    currentUser)
+                    currentUser,
+                    notificationRepository)
                 }
 
                 composable("owner lotteries") { OwnerViewOwnLotteries(navController,
                     lotteryRepository,
                     campsiteRepository,
-                    currentUser)
+                    currentUser,
+                    notificationRepository)
                 }
 
                 composable("reservations") {
@@ -322,6 +324,14 @@ fun StarsApp(notifs: Boolean = false) {
                         navController,
                         notificationRepository,
                         userRepository
+                    )
+                }
+                composable("owned notifications") {
+                    OwnerViewNotificationsScreen(
+                        navController,
+                        notificationRepository,
+                        userRepository,
+                        currentUser
                     )
                 }
                 composable("owned campsites") {
@@ -431,7 +441,8 @@ fun StarsApp(notifs: Boolean = false) {
                                 imageRepo = imageRepository,
                                 userRepository = userRepository,
                                 lotteryRepository = lotteryRepository,
-                                reservationRepository = reservationRepository
+                                reservationRepository = reservationRepository,
+                                notificationRepository = notificationRepository
                             )
                         }
                         )
@@ -599,7 +610,8 @@ fun StarsApp(notifs: Boolean = false) {
                     lotteryID = lotteryID,
                     currentUser = currentUser,
                     campsiteRepository = campsiteRepository,
-                    lotteryRepository = lotteryRepository
+                    lotteryRepository = lotteryRepository,
+                    notificationRepository = notificationRepository
                 )}
             }
 
