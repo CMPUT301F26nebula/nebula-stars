@@ -14,12 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,7 +24,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,8 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.stars.Lottery
-import kotlin.time.Clock
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -78,7 +70,7 @@ fun WaitlistListScreen(navController: NavController,
     var expanded by remember { mutableStateOf(false) }
 
     // the lotteries that should be shown
-    var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var selectedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
 
     LaunchedEffect(Unit){
@@ -90,7 +82,7 @@ fun WaitlistListScreen(navController: NavController,
 
     // set the filter when the user hits a button
     when(filter){
-        "" -> {selectedLottries = lotteries}
+        "" -> {selectedLotteries = lotteries}
 
         "entered" -> {
             val tempSelectedList = ArrayList<Lottery>()
@@ -101,7 +93,7 @@ fun WaitlistListScreen(navController: NavController,
                 }
             }
 
-            selectedLottries = tempSelectedList
+            selectedLotteries = tempSelectedList
         }
 
         "not entered" -> {
@@ -113,7 +105,7 @@ fun WaitlistListScreen(navController: NavController,
                 }
             }
 
-            selectedLottries = tempSelectedList
+            selectedLotteries = tempSelectedList
         }
 
     }
@@ -214,7 +206,7 @@ fun WaitlistListScreen(navController: NavController,
             }
         )
 
-        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
+        WaitlistList(navController, selectedLotteries, currentUser, campsiteRepository, lotteryRepository)
     }
 
 }
@@ -432,7 +424,7 @@ fun WaitlistRow(navController: NavController,
                     Button(
                         onClick = { navController.navigate("entrants/${lottery!!.id}") },
                         modifier = Modifier.fillMaxWidth().weight(0.45f),
-                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                         shape = RoundedCornerShape(5.dp)
                     ) {
                         Text(
@@ -450,6 +442,46 @@ fun WaitlistRow(navController: NavController,
                         )
                     }
 
+                    Spacer(modifier = Modifier.weight(0.1f))
+
+                    Button(
+                        onClick = {
+                            lotteryRepository.redrawLottery(lottery.id)
+
+                            // Closes the lottery
+                            lotteryRepository.addOrUpdate(
+                                Lottery(
+                                    id = lottery.id,
+                                    ownerIDs = lottery.ownerIDs,
+                                    campsiteIDs = lottery.campsiteIDs,
+                                    timePeriod = lottery.timePeriod,
+                                    deadline = System.currentTimeMillis(),
+                                    numWinners = lottery.numWinners,
+                                    entrantIDs = lottery.entrantIDs,
+                                    waitlistCapacity = lottery.waitlistCapacity,
+                                    pendingWinnerIDs = lottery.pendingWinnerIDs,
+                                    confirmedIDs = lottery.confirmedIDs
+                                )
+                            )
+                                  },
+                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
+                        shape = RoundedCornerShape(5.dp)
+                    ) {
+                        Text(
+                            "Force Draw Winners",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = StarsColors.OnAccent,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 1.sp,
+                                maxFontSize = 24.sp,
+                                stepSize = 1.sp
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
 
@@ -751,11 +783,11 @@ fun OwnerViewOwnLotteries(navController: NavController,
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
 
-    // weather or not to show filters
+    // whether to show filters
     var expanded by remember { mutableStateOf(false) }
 
     // the lotteries that should be shown
-    var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var selectedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
 
     LaunchedEffect(Unit){
@@ -773,7 +805,7 @@ fun OwnerViewOwnLotteries(navController: NavController,
         }
     }
 
-    selectedLottries = tempSelectedList
+    selectedLotteries = tempSelectedList
 
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -782,7 +814,7 @@ fun OwnerViewOwnLotteries(navController: NavController,
             navController = navController, title = "LOTTERIES"
         )
 
-        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
+        WaitlistList(navController, selectedLotteries, currentUser, campsiteRepository, lotteryRepository)
     }
 
 }

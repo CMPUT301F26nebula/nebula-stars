@@ -59,7 +59,8 @@ fun NotificationCSV(
     reservationRepository: ReservationRepository,
     campsiteRepository: CampsiteRepository,
     userRepository: UserRepository,
-    notificationRepository: NotificationRepository
+    notificationRepository: NotificationRepository,
+    lotteryRepository: LotteryRepository
 ) {
 
     var reservation by remember { mutableStateOf(Reservation()) }
@@ -98,6 +99,7 @@ fun NotificationCSV(
                 { navController.popBackStack() },
                 action = "Leave Reservation",
                 notificationRepository,
+                lotteryRepository
             )
         }
 

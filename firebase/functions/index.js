@@ -79,7 +79,7 @@ exports.LotteryDraw = onSchedule("5 * * * *", async (event) => {
           navDestination: winners.includes(entrantID) 
           ? `lottery confirm/${lotteryDoc.get("id")}`
           : "", 
-          sender: lotteryDoc.get("ownerIDs"),
+          senderIds: lotteryDoc.get("ownerIDs"),
           timestamp: Date.now()
         };
 
@@ -145,7 +145,7 @@ exports.RedrawLottery = onCall(async (request) => {
         navDestination: winners.includes(entrantID) 
         ? `lottery confirm/${lotterySnap.get("id")}`
         : "", 
-        sender: lotterySnap.get("ownerIDs"),
+        senderIds: lotterySnap.get("ownerIDs"),
         timestamp: Date.now()
       };
 

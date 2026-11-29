@@ -229,7 +229,8 @@ fun StarsApp(notifs: Boolean = false) {
                         navController,
                         currentUser,
                         reservationRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
                 composable("messages") { MessagesScreen(navController, currentUser) }
@@ -559,7 +560,8 @@ fun StarsApp(notifs: Boolean = false) {
                         reservationRepository = reservationRepository,
                         campsiteRepository = campsiteRepository,
                         userRepository = userRepository,
-                        notificationRepository = notificationRepository
+                        notificationRepository = notificationRepository,
+                        lotteryRepository = lotteryRepository
                     )
                 }
 
@@ -570,7 +572,8 @@ fun StarsApp(notifs: Boolean = false) {
                         reservationRepository,
                         campsiteRepository,
                         userRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
 
@@ -581,7 +584,8 @@ fun StarsApp(notifs: Boolean = false) {
                         campsiteRepository,
                         currentUser,
                         userRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
 

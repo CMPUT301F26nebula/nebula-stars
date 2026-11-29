@@ -41,7 +41,8 @@ fun OwnerReservationsCalendar(navController: NavController,
                               reservationRepository: ReservationRepository,
                               campsiteRepository: CampsiteRepository,
                               userRepository: UserRepository,
-                              notificationRepository: NotificationRepository) {
+                              notificationRepository: NotificationRepository,
+                              lotteryRepository: LotteryRepository) {
 
     var userReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
     var calendarReady by remember { mutableStateOf(false) }
@@ -116,7 +117,8 @@ fun OwnerReservationsCalendar(navController: NavController,
                 "User Booked: ${runBlocking { userRepository.getWithId(user)?.name} }"
             },
             action = "Delete Reservation",
-            notificationRepository = notificationRepository
+            notificationRepository = notificationRepository,
+            lotteryRepository = lotteryRepository
         )
     }
 
@@ -155,7 +157,8 @@ fun OwnerReservationsCalendar(navController: NavController,
 fun OwnerReservationsList(navController: NavController,reservationRepository: ReservationRepository,
                           campsiteRepository: CampsiteRepository, currentUser: UserProfile,
                           userRepository: UserRepository,
-                          notificationRepository: NotificationRepository){
+                          notificationRepository: NotificationRepository,
+                          lotteryRepository: LotteryRepository){
 
     var userReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
     var selectedReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
@@ -228,7 +231,8 @@ fun OwnerReservationsList(navController: NavController,reservationRepository: Re
                 "User Booked: ${runBlocking { userRepository.getWithId(user)?.name} }"
             },
             action = "Delete Reservation",
-            notificationRepository = notificationRepository
+            notificationRepository = notificationRepository,
+            lotteryRepository = lotteryRepository
         )
     }
 

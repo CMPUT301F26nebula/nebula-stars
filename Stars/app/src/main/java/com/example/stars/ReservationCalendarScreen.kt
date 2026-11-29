@@ -291,7 +291,8 @@ fun ReservationCalendarScreen(
     navController: NavController,
     currentUser: UserProfile,
     reservationRepository: ReservationRepository,
-    notificationRepository: NotificationRepository
+    notificationRepository: NotificationRepository,
+    lotteryRepository: LotteryRepository
 ) {
     var userReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
     var calendarReady by remember { mutableStateOf(false) }
@@ -347,7 +348,8 @@ fun ReservationCalendarScreen(
             onClickOtherPerson = {user, owner -> navController.navigate("user profile/${owner}")},
             otherPersonText = {user, owner -> "Owner: $owner"},
             action = "Leave Reservation",
-            notificationRepository = notificationRepository
+            notificationRepository = notificationRepository,
+            lotteryRepository = lotteryRepository
         )
     }
 

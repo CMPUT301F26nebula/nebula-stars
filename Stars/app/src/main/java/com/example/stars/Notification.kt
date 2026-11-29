@@ -10,7 +10,7 @@ package com.example.stars
  * @param read true if the user has marked the notification as read, false otherwise
  * @param content the message within the notification
  * @param navDestination a string passed to the NavController, which navigates to that location when the notification is tapped
- * @param sender identifies who or what sent the notification
+ * @param senderIds identifies who or what sent the notification
  * @param timestamp when the notification was sent, in epoch ms
  */
 data class Notification (
