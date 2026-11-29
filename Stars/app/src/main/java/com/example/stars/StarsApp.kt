@@ -3,6 +3,7 @@
  */
 package com.example.stars
 
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -605,6 +606,28 @@ fun StarsApp(notifs: Boolean = false) {
                     campsiteRepository = campsiteRepository,
                     lotteryRepository = lotteryRepository
                 )}
+
+                composable(route = "invite owner/{lotteryID}",
+                    arguments = listOf(
+                        navArgument("lotteryID") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    val lotteryID = backStackEntry.arguments
+                        ?.getString("lotteryID").orEmpty()
+                    InviteOwnerScreen(
+                        navController = navController,
+                        currentUser = currentUser,
+                        lotteryId = lotteryID,
+                        lotteryRepository = lotteryRepository,
+                        userRepository = userRepository,
+                        campsiteRepository = campsiteRepository,
+                        notificationRepository = notificationRepository,
+                        imageRepository = imageRepository
+                    )
+                }
+
             }
 
                 if (!isOnline) {

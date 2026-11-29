@@ -378,7 +378,7 @@ fun UpdateLotteryScreen(
                             selectableDates = object : SelectableDates {
                                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                                     if (utcTimeMillis <= System.currentTimeMillis()) return false
-                                    if (deadline > 0L && utcTimeMillis >= deadline) return false
+                                    if (deadline > 0L && utcTimeMillis <= deadline) return false
                                     for (campsite in userCampsites) {
                                         if (campsite.id in campsiteIDs) {
                                             for (timeBlock in campsite.availabilitySchedule) {

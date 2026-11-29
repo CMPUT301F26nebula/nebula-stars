@@ -394,7 +394,7 @@ fun WaitlistRow(navController: NavController,
 
                         Button(
                             onClick = {
-                                navController.navigate("edit lottery ${lottery!!.id}")
+                                navController.navigate("edit lottery ${lottery.id}")
                             },
                             modifier = Modifier.fillMaxWidth().weight(0.45f),
                             colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
@@ -422,54 +422,13 @@ fun WaitlistRow(navController: NavController,
 
 
                     Button(
-                        onClick = { navController.navigate("entrants/${lottery!!.id}") },
+                        onClick = { navController.navigate("entrants/${lottery.id}") },
                         modifier = Modifier.fillMaxWidth().weight(0.45f),
                         colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                         shape = RoundedCornerShape(5.dp)
                     ) {
                         Text(
                             "View Entrants",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = StarsColors.OnAccent,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 1.sp,
-                                maxFontSize = 24.sp,
-                                stepSize = 1.sp
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.weight(0.1f))
-
-                    Button(
-                        onClick = {
-                            lotteryRepository.redrawLottery(lottery.id)
-
-                            // Closes the lottery
-                            lotteryRepository.addOrUpdate(
-                                Lottery(
-                                    id = lottery.id,
-                                    ownerIDs = lottery.ownerIDs,
-                                    campsiteIDs = lottery.campsiteIDs,
-                                    timePeriod = lottery.timePeriod,
-                                    deadline = System.currentTimeMillis(),
-                                    numWinners = lottery.numWinners,
-                                    entrantIDs = lottery.entrantIDs,
-                                    waitlistCapacity = lottery.waitlistCapacity,
-                                    pendingWinnerIDs = lottery.pendingWinnerIDs,
-                                    confirmedIDs = lottery.confirmedIDs
-                                )
-                            )
-                                  },
-                        modifier = Modifier.fillMaxWidth().weight(0.45f),
-                        colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
-                        shape = RoundedCornerShape(5.dp)
-                    ) {
-                        Text(
-                            "Force Draw Winners",
                             style = MaterialTheme.typography.bodyLarge,
                             color = StarsColors.OnAccent,
                             textAlign = TextAlign.Center,
@@ -707,21 +666,73 @@ fun WaitlistDetails(navController: NavController,
                     // show owner buttons
                     if (currentUser.id in lottery!!.ownerIDs) {
 
-                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        Column (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
 
                             // edit if not closed
                             if (timeTill != "Closed") {
+                                Row (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                    Button(
+                                        onClick = {
+                                            navController.navigate("edit lottery ${lottery!!.id}")
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            "Edit Lottery",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = StarsColors.OnAccent,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            autoSize = TextAutoSize.StepBased(
+                                                minFontSize = 1.sp,
+                                                maxFontSize = 24.sp,
+                                                stepSize = 1.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
 
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.weight(0.1f))
+
+                                    Button(
+                                        onClick = {
+                                            navController.navigate("invite owner/${Uri.encode(lottery!!.id)}")
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            "Invite Owner",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = StarsColors.OnAccent,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            autoSize = TextAutoSize.StepBased(
+                                                minFontSize = 1.sp,
+                                                maxFontSize = 24.sp,
+                                                stepSize = 1.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                // always view entrants
                                 Button(
-                                    onClick = {
-                                        navController.navigate("edit lottery ${lottery!!.id}")
-                                    },
+                                    onClick = { navController.navigate("entrants/${lottery!!.id}") },
                                     modifier = Modifier.fillMaxWidth().weight(0.45f),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                                     shape = RoundedCornerShape(5.dp)
                                 ) {
                                     Text(
-                                        "Edit Lottery",
+                                        "View Entrants",
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = StarsColors.OnAccent,
                                         textAlign = TextAlign.Center,
@@ -732,45 +743,58 @@ fun WaitlistDetails(navController: NavController,
                                             stepSize = 1.sp
                                         ),
                                         modifier = Modifier.fillMaxWidth()
-
                                     )
                                 }
 
                                 Spacer(modifier = Modifier.weight(0.1f))
+
+                                Button(
+                                    onClick = {
+                                        lottery?.let {
+                                            lotteryRepository.redrawLottery(it.id)
+
+                                            // Closes the lottery
+                                            lotteryRepository.addOrUpdate(
+                                                Lottery(
+                                                    id = it.id,
+                                                    ownerIDs = it.ownerIDs,
+                                                    campsiteIDs = it.campsiteIDs,
+                                                    timePeriod = it.timePeriod,
+                                                    deadline = System.currentTimeMillis(),
+                                                    numWinners = it.numWinners,
+                                                    entrantIDs = it.entrantIDs,
+                                                    waitlistCapacity = it.waitlistCapacity,
+                                                    pendingWinnerIDs = it.pendingWinnerIDs,
+                                                    confirmedIDs = it.confirmedIDs
+                                                )
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
+                                    shape = RoundedCornerShape(5.dp)
+                                ) {
+                                    Text(
+                                        "Force Draw Winners",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = StarsColors.OnAccent,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 24.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
-
-
-
-                            // always view entrants
-                            Button(
-                                onClick = { navController.navigate("entrants/${lottery!!.id}") },
-                                modifier = Modifier.fillMaxWidth().weight(0.45f),
-                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                shape = RoundedCornerShape(5.dp)
-                            ) {
-                                Text(
-                                    "View Entrants",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = StarsColors.OnAccent,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 24.sp,
-                                        stepSize = 1.sp
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
                         }
                     }
-
                 }
             }
         }
     }
-
 }
 
 
