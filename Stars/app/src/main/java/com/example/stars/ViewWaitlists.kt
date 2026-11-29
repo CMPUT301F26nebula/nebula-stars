@@ -5,6 +5,7 @@ package com.example.stars
  */
 
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -41,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -108,7 +112,7 @@ fun WaitlistListScreen(navController: NavController,
     Column(modifier = Modifier.fillMaxSize()) {
 
         ScreenHeader(
-            navController = navController, title = "WAITLISTS",
+            navController = navController, title = "LOTTERIES",
             contentAfter = {
                 IconButton(onClick = { expanded = !expanded }) {
 
@@ -222,9 +226,20 @@ fun WaitlistList(navController: NavController,
 
         itemsIndexed(sortedLotteries){index, lottery ->
 
-            Spacer(modifier = Modifier.padding(8.dp))
-            WaitlistRow(navController, lottery, currentUser, campsiteRepository, userRepository, lotteryRepository)
-            Spacer(modifier = Modifier.padding(8.dp))
+            // if the campsite dates have already past hide the lottery
+            if (lottery.timePeriod.end >= System.currentTimeMillis()) {
+
+                Spacer(modifier = Modifier.padding(8.dp))
+                WaitlistRow(
+                    navController,
+                    lottery,
+                    currentUser,
+                    campsiteRepository,
+                    userRepository,
+                    lotteryRepository
+                )
+                Spacer(modifier = Modifier.padding(8.dp))
+            }
 
         }
 
@@ -261,8 +276,9 @@ fun WaitlistRow(navController: NavController,
 
 
     Card(modifier = Modifier.heightIn(max = 200.dp).widthIn(max = 320.dp),
-        colors = CardDefaults.cardColors(containerColor = StarsColors.Surface)){
-        Column(modifier = Modifier.fillMaxSize(),
+        colors = CardDefaults.cardColors(containerColor = StarsColors.Surface),
+        onClick = {navController.navigate("waitlist details/${lottery.id}")}){
+        Column(modifier = Modifier,
             verticalArrangement = Arrangement.SpaceBetween) {
 
             Box(modifier = Modifier.fillMaxWidth().background(StarsColors.Accent3),
@@ -314,38 +330,44 @@ fun WaitlistRow(navController: NavController,
             )
 
 
-            if (currentUser.id !in lottery.entrantIDs) {
-                Button(onClick = {
-                    //TODO: Update with better system if created
-                    val newEntrantsList = ArrayList<String>()
-                    newEntrantsList.addAll(lottery.entrantIDs)
-                    newEntrantsList.add(currentUser.id)
-                    lotteryRepository.addOrUpdate(lottery.copy(entrantIDs = newEntrantsList))
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                    shape = RoundedCornerShape(5.dp)
+            if (timeTill != "Closed") {
+
+                if (currentUser.id !in lottery.entrantIDs) {
+                    Button(
+                        onClick = {
+                            //TODO: Update with better system if created
+                            val newEntrantsList = ArrayList<String>()
+                            newEntrantsList.addAll(lottery.entrantIDs)
+                            newEntrantsList.add(currentUser.id)
+                            lotteryRepository.addOrUpdate(lottery.copy(entrantIDs = newEntrantsList))
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                        shape = RoundedCornerShape(5.dp)
                     ) {
-                    Text("Join")
-                }
-            }
-            else if (currentUser.id in lottery.entrantIDs){
-                Button(onClick = {
-                    //TODO: Update with better system if created
-                    val newEntrantsList = ArrayList<String>()
-                    newEntrantsList.addAll(lottery.entrantIDs)
-                    newEntrantsList.remove(currentUser.id)
-                    lotteryRepository.addOrUpdate(lottery.copy(entrantIDs = newEntrantsList))
-                },
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
-                    shape = RoundedCornerShape(5.dp)
-                ) {
-                    Text("Leave",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = StarsColors.OnAccent,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth())
+                        Text("Join")
+                    }
+                } else if (currentUser.id in lottery.entrantIDs) {
+                    Button(
+                        onClick = {
+                            //TODO: Update with better system if created
+                            val newEntrantsList = ArrayList<String>()
+                            newEntrantsList.addAll(lottery.entrantIDs)
+                            newEntrantsList.remove(currentUser.id)
+                            lotteryRepository.addOrUpdate(lottery.copy(entrantIDs = newEntrantsList))
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
+                        shape = RoundedCornerShape(5.dp)
+                    ) {
+                        Text(
+                            "Leave",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = StarsColors.OnAccent,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
 
@@ -356,10 +378,274 @@ fun WaitlistRow(navController: NavController,
 
 @Composable
 fun WaitlistDetails(navController: NavController,
-                    lottery: Lottery,
+                    lotteryID: String,
                     currentUser: UserProfile,
                     campsiteRepository: CampsiteRepository,
-                    userRepository: UserRepository){
+                    userRepository: UserRepository,
+                    lotteryRepository: LotteryRepository){
+
+    var lottery by remember { mutableStateOf<Lottery?>(null) }
+
+    var campsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
+
+    val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+
+    var timeTill by remember { mutableStateOf<String>("") }
+
+    var campsitesReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+
+        lotteryRepository.addListener { updated ->
+            val lotteries = updated.filterNotNull()
+
+            lottery = lotteries.find{it.id == lotteryID}
+        }
+
+        lottery = lotteryRepository.getWithId(lotteryID)
+
+        val tempCampsites = ArrayList<Campsite>()
+        for (campsiteID in lottery!!.campsiteIDs) {
+            val campsite = campsiteRepository.getWithId(campsiteID)
+
+            if (campsite != null){
+                tempCampsites.add(campsite)
+            }
+        }
+        campsites = tempCampsites
+        campsitesReady = true
+
+
+        timeTill = formatDeadline(lottery!!.deadline)
+
+
+    }
+
+    ScreenHeader(navController = navController,title = "LOTTERY")
+
+
+    if (lottery != null && campsitesReady) {
+
+
+        Column(modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally) {
+
+
+
+            Card(
+                modifier = Modifier.padding(16.dp),
+                colors = CardDefaults.cardColors(containerColor = StarsColors.Surface),
+            ) {
+                Column(
+                    modifier = Modifier,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+
+                    Box(
+                        modifier = Modifier.fillMaxWidth().background(StarsColors.Accent3),
+                    ) {
+                        Text(
+                            timeTill,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1, autoSize = TextAutoSize.StepBased(
+                                minFontSize = 1.sp,
+                                maxFontSize = 25.sp,
+                                stepSize = 1.sp
+                            ),
+                            modifier = Modifier.padding(4.dp),
+                            textAlign = TextAlign.Start,
+                            color = StarsColors.OnAccent
+                        )
+                    }
+
+
+                    Text("Campsites:",
+                        modifier = Modifier.padding(4.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = StarsColors.OnSurface,
+                        textAlign = TextAlign.Start
+                    )
+
+                    // List of campsites
+                    LazyColumn(
+                        modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                            .padding(horizontal = 12.dp).heightIn(max = 120.dp)
+                    ) {
+                        itemsIndexed(campsites) { index, campsite ->
+                            Button(
+                                onClick = {
+                                    navController.navigate(
+                                        "campsite/${
+                                            Uri.encode(
+                                                campsite.id
+                                            )
+                                        }"
+                                    )
+                                },
+                                shape = RoundedCornerShape(
+                                    topStart = 5.dp,
+                                    topEnd = 5.dp,
+                                    bottomStart = 5.dp,
+                                    bottomEnd = 5.dp
+                                ),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    campsite.title,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    color = StarsColors.OnAccent,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+
+                        }
+                    }
+
+                    Text(
+                        "Bookable Dates: ${
+                            simpleDateFormat.format(Date(lottery!!.timePeriod.start))
+                        } - ${
+                            simpleDateFormat.format(Date(lottery!!.timePeriod.end))
+                        }",
+                        modifier = Modifier.padding(4.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = StarsColors.OnSurface,
+                        textAlign = TextAlign.Start
+
+                    )
+
+
+                    Text("Number of Winners: "+ lottery!!.numWinners,
+                        modifier = Modifier.padding(4.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = StarsColors.OnSurface,
+                        textAlign = TextAlign.Start
+                        )
+
+                    Text(
+                        "Remaining Capacity: " + (lottery!!.waitlistCapacity - lottery!!.entrantIDs.size),
+                        modifier = Modifier.padding(4.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = StarsColors.OnSurface,
+                        textAlign = TextAlign.Start
+                    )
+
+
+                    if (timeTill != "Closed" && currentUser.id !in lottery!!.ownerIDs) {
+
+                        if (currentUser.id !in lottery!!.entrantIDs) {
+                            Button(
+                                onClick = {
+                                    //TODO: Update with better system if created
+                                    val newEntrantsList = ArrayList<String>()
+                                    newEntrantsList.addAll(lottery!!.entrantIDs)
+                                    newEntrantsList.add(currentUser.id)
+                                    lotteryRepository.addOrUpdate(lottery!!.copy(entrantIDs = newEntrantsList))
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                shape = RoundedCornerShape(5.dp)
+                            ) {
+                                Text("Join",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = StarsColors.OnAccent,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth())
+                            }
+                        } else if (currentUser.id in lottery!!.entrantIDs) {
+                            Button(
+                                onClick = {
+                                    //TODO: Update with better system if created
+                                    val newEntrantsList = ArrayList<String>()
+                                    newEntrantsList.addAll(lottery!!.entrantIDs)
+                                    newEntrantsList.remove(currentUser.id)
+                                    lotteryRepository.addOrUpdate(lottery!!.copy(entrantIDs = newEntrantsList))
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
+                                shape = RoundedCornerShape(5.dp)
+                            ) {
+                                Text(
+                                    "Leave",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = StarsColors.OnAccent,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+
+                    if (currentUser.id in lottery!!.ownerIDs) {
+
+                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+
+                            if (timeTill != "Closed") {
+
+                                Button(
+                                    onClick = {
+                                        navController.navigate("edit lottery ${lottery!!.id}")
+                                    },
+                                    modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                    shape = RoundedCornerShape(5.dp)
+                                ) {
+                                    Text(
+                                        "Edit Lottery",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = StarsColors.OnAccent,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 24.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.weight(0.1f))
+                            }
+
+
+
+                            Button(
+                                onClick = { navController.navigate("entrants/${lottery!!.id}") },
+                                modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                shape = RoundedCornerShape(5.dp)
+                            ) {
+                                Text(
+                                    "View Entrants",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = StarsColors.OnAccent,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    autoSize = TextAutoSize.StepBased(
+                                        minFontSize = 1.sp,
+                                        maxFontSize = 24.sp,
+                                        stepSize = 1.sp
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+
+
+                        }
+                    }
+
+                }
+            }
+        }
+    }
 
 }
 

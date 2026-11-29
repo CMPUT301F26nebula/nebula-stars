@@ -104,7 +104,7 @@ fun HomeScreen(navController: NavController, currentUser: UserProfile) {
                     ),
                     listOf(
                         HomeButtonData("Reservations", "ReservationsButton", "reservations", Icons.Default.DateRange),
-                        HomeButtonData("Waitlists", "WaitListsButton", "waitlists", Icons.AutoMirrored.Filled.List)
+                        HomeButtonData("Lotteries", "WaitListsButton", "waitlists", Icons.AutoMirrored.Filled.List)
                     ),
                     listOf(
                         HomeButtonData("Messages", "MessagesButton", "messages", Icons.Default.Email),

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,10 +64,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import coil3.compose.AsyncImage
+import com.example.stars.Lottery
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -97,18 +102,29 @@ fun CampsiteDetailsScreen(
     var owner: UserProfile? by remember { mutableStateOf(null) }
 
     // get the existence of a lottery or it's object
-    var lottery: Lottery? by remember { mutableStateOf(null) }
+    var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+
+
+
     LaunchedEffect(campsite.id) {
+
+        var allLotteries = lotteryRepository.getAll()
+
+        lotteryRepository.addListener { updated ->
+            allLotteries = updated.filterNotNull()
+        }
 
         owner = userRepository.getWithId(campsite.ownerId)
 
-        val lotteries = lotteryRepository.getWithUserId(campsite.ownerId)
 
-        for (individualLottery in lotteries) {
+        val tempLotteries = ArrayList<Lottery>()
+        for (individualLottery in allLotteries) {
             if (campsite.id in individualLottery.campsiteIDs) {
-                lottery = individualLottery
+                tempLotteries.add(individualLottery)
             }
         }
+
+        lotteries = tempLotteries
 
     }
 
@@ -128,6 +144,8 @@ fun CampsiteDetailsScreen(
     var ratings by remember(campsite.id) { mutableStateOf<List<Rating>>(emptyList()) }
     // user id -> display name of every user who has written a review
     var reviewerNames by remember(campsite.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // show list of reservations
+    var showLotteries by remember { mutableStateOf(false) }
 
     //loads every review and the names fo the users
     suspend fun loadReviews() {
@@ -153,8 +171,6 @@ fun CampsiteDetailsScreen(
         }
     }
 
-    val currentLottery = lottery
-
     // this is so that the buttons can stack and still have rounded corners on the last button
     var corner by remember { mutableStateOf(10.dp) }
     if (currentUser.permission == UserPermission.ADMIN){
@@ -166,6 +182,35 @@ fun CampsiteDetailsScreen(
         navController = navController,
         title = "CAMPSITE"
     )
+
+
+    if (showLotteries){
+        Dialog(
+            onDismissRequest = { showLotteries = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            content = {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = StarsColors.Background
+                    ),
+                    modifier = Modifier.widthIn(max = 380.dp).heightIn(max = 800.dp).padding(12.dp)
+
+                ) {
+
+                    WaitlistList(
+                        navController,
+                        lotteries,
+                        currentUser,
+                        campsiteRepository,
+                        userRepository,
+                        lotteryRepository
+                    )
+
+                }
+            }
+        )
+    }
+
 
     Column(
         modifier = Modifier
@@ -229,46 +274,27 @@ fun CampsiteDetailsScreen(
                                 .height(40.dp)
                                 .fillMaxWidth()
                         ) {
-                            // if there is a lottery show view entrants
-                            if (currentLottery != null) {
-                                Button(
-                                    onClick = { navController.navigate("entrants/${currentLottery.id}") },
-                                    shape = RoundedCornerShape(
-                                        topStart = 0.dp,
-                                        topEnd = 0.dp,
-                                        bottomStart = corner,
-                                        bottomEnd = 0.dp
-                                    ),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                    modifier = Modifier.weight(1F)
-                                ) {
-                                    Text(
-                                        "View Entrants",
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = StarsColors.OnAccent
-                                    )
-                                }
-                            } else {
-                                Button(
-                                    onClick = { navController.navigate("upload lottery") },
-                                    shape = RoundedCornerShape(
-                                        topStart = 0.dp,
-                                        topEnd = 0.dp,
-                                        bottomStart = corner,
-                                        bottomEnd = 0.dp
-                                    ),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                    modifier = Modifier.weight(1F)
-                                ) {
-                                    Text(
-                                        "Create Lottery",
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = StarsColors.OnAccent
-                                    )
-                                }
+
+                            // create lottery
+                            Button(
+                                onClick = { navController.navigate("upload lottery") },
+                                shape = RoundedCornerShape(
+                                    topStart = 0.dp,
+                                    topEnd = 0.dp,
+                                    bottomStart = corner,
+                                    bottomEnd = 0.dp
+                                ),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                modifier = Modifier.weight(1F)
+                            ) {
+                                Text(
+                                    "Create Lottery",
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = StarsColors.OnAccent
+                                )
                             }
+
                             Button(
                                 onClick = {
                                     navController.navigate(
@@ -304,70 +330,30 @@ fun CampsiteDetailsScreen(
                                 .fillMaxWidth()
                         ) {
                             // if there is a lottery show join/leave buttons
-                            if (currentLottery != null) {
-                                // if you are not in the lottery show the join button.
-                                if (currentUser.id !in currentLottery.entrantIDs) {
-                                    Button(
-                                        onClick = {
-                                            // make the new list of entrants with you in it and update firebase
-                                            val enterList = currentLottery.entrantIDs.toMutableList()
-                                            // if you already joined it doesn't do anything
-                                            if (currentUser.id !in enterList) {
-                                                enterList.add(currentUser.id)
-                                                currentLottery.entrantIDs = enterList
-                                                lotteryRepository.addOrUpdate(currentLottery)
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(
-                                            topStart = 0.dp,
-                                            topEnd = 0.dp,
-                                            bottomStart = corner,
-                                            bottomEnd = 0.dp
-                                        ),
-                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                        modifier = Modifier.weight(1F)
-                                    ) {
-                                        Text(
-                                            "Join Lottery",
-                                            textAlign = TextAlign.Center,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = StarsColors.OnAccent,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                // are in the lottery show the exit button
-                                } else {
-                                    Button(
-                                        onClick = {
-                                            // make the new list of entrants with you not in it and update firebase
-                                            val enterList = currentLottery.entrantIDs.toMutableList()
-                                            // if you already left don't try again
-                                            if (currentUser.id in enterList) {
-                                                enterList.remove(currentUser.id)
-                                                currentLottery.entrantIDs = enterList
-                                                lotteryRepository.addOrUpdate(currentLottery)
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(
-                                            topStart = 0.dp,
-                                            topEnd = 0.dp,
-                                            bottomStart = corner,
-                                            bottomEnd = 0.dp
-                                        ),
-                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                        modifier = Modifier.weight(1F)
-                                    ) {
-                                        Text(
-                                            "Exit Lottery",
-                                            textAlign = TextAlign.Center,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = StarsColors.OnAccent,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
+                            if (lotteries.isNotEmpty()) {
+                                // show active lotteries
+                                Button(
+                                    onClick = {showLotteries = true},
+                                    shape = RoundedCornerShape(
+                                        topStart = 0.dp,
+                                        topEnd = 0.dp,
+                                        bottomStart = corner,
+                                        bottomEnd = 0.dp
+                                    ),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                    modifier = Modifier.weight(1F)
+                                ) {
+                                    Text(
+                                        "Show Lotteries",
+                                        textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = StarsColors.OnAccent,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
+
+
                             // if there isn't a lottery, say so.
                             } else {
                                 Button(
@@ -645,10 +631,11 @@ fun CampsiteDetailsScreen(
 fun OwnerViewUserProfiles(navController: NavController, lotteryID: String, userRepository: UserRepository, lotteryRepository: LotteryRepository){
 
 
+    ScreenHeader(navController = navController, title = "ENTRANTS")
+
     // column to hold things and make background purple
     Column(modifier = Modifier
-        .fillMaxSize()
-        .statusBarsPadding()) {
+        .fillMaxSize()) {
 
         BackButton(navController)
 
