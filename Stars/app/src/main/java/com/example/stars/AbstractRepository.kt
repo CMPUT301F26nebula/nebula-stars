@@ -11,6 +11,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.PropertyName
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.functions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -219,6 +220,21 @@ abstract class AbstractRepository<T : UniqueIdentifier>(
             is List<*> -> value.map { normalizeValue(it) }
             is Map<*, *> -> value.mapValues { (_, v) -> normalizeValue(v) }
             else -> value
+        }
+    }
+
+    /**
+     * Triggers the redraw function on firebase, drawing winners back up to number of winners
+     */
+    fun redrawLottery(lotteryId: String) {
+        externalScope.launch {
+            val data = mapOf(
+                "lotteryId" to lotteryId
+            )
+            Firebase.functions
+                .getHttpsCallable("RedrawLottery")
+                .call(data)
+                .await()
         }
     }
 }
