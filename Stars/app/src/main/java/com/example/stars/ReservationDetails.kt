@@ -211,6 +211,9 @@ fun ReservationDetails(
                                 senderIds = listOf(currentUser.id),
                             )
                         )
+
+                        notificationRepository.redrawLottery(reservation.lotteryId)
+
                         confirmLeaveDialogState = false
                         onDelete()
                     },
