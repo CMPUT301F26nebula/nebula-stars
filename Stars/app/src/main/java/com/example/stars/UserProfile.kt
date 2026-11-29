@@ -30,6 +30,7 @@ enum class UserPermission {
  * @param theme name of the theme the user has selected
  * @param customColor the colour picked for the Custom theme, as an ARGB number
  * @param customLight true if the Custom theme uses a light background
+ * @param fontScale the user's text size, 1.0 is normal
  */
 data class UserProfile(
     override val id: String = "",
@@ -44,5 +45,6 @@ data class UserProfile(
     var profilePic: String = "",
     var theme: String = "Legacy",
     var customColor: Long = 0xFF3D6FA8,
-    var customLight: Boolean = false
+    var customLight: Boolean = false,
+    var fontScale: Double = 1.0
 ): UniqueIdentifier

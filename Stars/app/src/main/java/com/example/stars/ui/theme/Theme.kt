@@ -10,6 +10,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.example.stars.StarsColors
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.example.stars.StarsFont
 
 /**
  * App theme built from the active StarsPalette, so Material components
@@ -52,6 +57,18 @@ fun StarsTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        content = { StarsFontScale(content) }
+    )
+}
+/**
+ * Applies the user's text size to everything inside it, on top of the phone's own text size.
+ */
+@Composable
+fun StarsFontScale(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val systemFontScale = LocalConfiguration.current.fontScale
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, systemFontScale * StarsFont.scale),
         content = content
     )
 }
