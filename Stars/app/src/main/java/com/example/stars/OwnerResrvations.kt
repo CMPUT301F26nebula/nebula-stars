@@ -285,120 +285,120 @@ fun OwnerReservationsList(navController: NavController,reservationRepository: Re
                 IconButton(onClick = { expanded = !expanded }) {
 
                     Column() {
-                    //TODO: Replace with correct colour
-                    Text(
-                        text = "☰",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = StarsColors.OnSurface
-                    )
-                    Box(modifier = Modifier.fillMaxWidth()){
 
-                        DropdownMenu(expanded = expanded,
-                            onDismissRequest = {expanded = false},
+                        Text(
+                            text = "☰",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StarsColors.OnSurface
+                        )
+                        Box(modifier = Modifier.fillMaxWidth()){
 
-                        ) {
+                            DropdownMenu(expanded = expanded,
+                                onDismissRequest = {expanded = false},
 
-                            DropdownMenuItem(text = {
-                                Text(text = "All",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 14.sp,
-                                        stepSize = 1.sp
-                                    ),
+                            ) {
+
+                                DropdownMenuItem(text = {
+                                    Text(text = "All",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 14.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                    )
+                                },
+
+                                    onClick = {
+                                        filter = ""
+                                        expanded = false
+                                    }
                                 )
-                            },
 
-                                onClick = {
-                                    filter = ""
-                                    expanded = false
-                                }
-                            )
+                                DropdownMenuItem(text = {
+                                    Text(text = "Cancelled",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 14.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                    )
+                                },
 
-                            DropdownMenuItem(text = {
-                                Text(text = "Cancelled",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 14.sp,
-                                        stepSize = 1.sp
-                                    ),
+                                    onClick = {
+                                        filter = "Cancelled"
+                                        expanded = false
+                                    }
                                 )
-                            },
 
-                                onClick = {
-                                    filter = "Cancelled"
-                                    expanded = false
-                                }
-                            )
+                                DropdownMenuItem(text = {
+                                    Text(text = "Accepted",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 14.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                    )
+                                },
 
-                            DropdownMenuItem(text = {
-                                Text(text = "Accepted",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 14.sp,
-                                        stepSize = 1.sp
-                                    ),
+                                    onClick = {
+                                        filter = "Accepted"
+                                        expanded = false
+                                    }
                                 )
-                            },
 
-                                onClick = {
-                                    filter = "Accepted"
-                                    expanded = false
-                                }
-                            )
+                                DropdownMenuItem(text = {
+                                    Text(text = "Invited",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 14.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                    )
+                                },
 
-                            DropdownMenuItem(text = {
-                                Text(text = "Invited",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 14.sp,
-                                        stepSize = 1.sp
-                                    ),
+                                    onClick = {
+                                        filter = "Invited"
+                                        expanded = false
+                                    }
                                 )
-                            },
 
-                                onClick = {
-                                    filter = "Invited"
-                                    expanded = false
-                                }
-                            )
+                                DropdownMenuItem(text = {
+                                    Text(text = "Declined",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 14.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                    )
+                                },
 
-                            DropdownMenuItem(text = {
-                                Text(text = "Declined",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 14.sp,
-                                        stepSize = 1.sp
-                                    ),
+                                    onClick = {
+                                        filter = "Declined"
+                                        expanded = false
+                                    }
                                 )
-                            },
 
-                                onClick = {
-                                    filter = "Declined"
-                                    expanded = false
-                                }
-                            )
+                            }
 
                         }
-
                     }
                 }
-                    }
             }
         )
 

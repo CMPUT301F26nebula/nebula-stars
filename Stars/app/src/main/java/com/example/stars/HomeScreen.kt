@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Face
@@ -104,7 +105,7 @@ fun HomeScreen(navController: NavController, currentUser: UserProfile) {
                     ),
                     listOf(
                         HomeButtonData("Reservations", "ReservationsButton", "reservations", Icons.Default.DateRange),
-                        HomeButtonData("Waitlists", "WaitListsButton", "waitlists", Icons.AutoMirrored.Filled.List)
+                        HomeButtonData("Lotteries", "WaitListsButton", "waitlists", Icons.AutoMirrored.Filled.List)
                     ),
                     listOf(
                         HomeButtonData("Messages", "MessagesButton", "messages", Icons.Default.Email),
@@ -118,10 +119,11 @@ fun HomeScreen(navController: NavController, currentUser: UserProfile) {
 
                 UserPermission.OWNER -> listOf(
                     listOf(HomeButtonData("Add a Campsite", "uploadCampsiteButton", "upload campsite", Icons.Default.Add)),
-                    listOf(HomeButtonData("Create a Lottery", "uploadLotteryButton", "upload lottery", Icons.Default.Star)),
+                    listOf(HomeButtonData("Create a Lottery", "uploadLotteryButton", "upload lottery", Icons.Default.AddCircle)),
                     listOf(HomeButtonData("My Campsites", "ownedCampsitesButton", "owned campsites", Icons.Default.Home)),
                     listOf(HomeButtonData("Reservation Calendar", "ownedCampsiteReservationsButton", "owner calendar", Icons.Default.DateRange)),
                     listOf(HomeButtonData("Reservation List", "OwnedCampsiteReservationsList", "owned reservations list", Icons.Default.List)),
+                    listOf(HomeButtonData("My Lotteries", "OwnedLotteries", "owner lotteries", Icons.Default.Star)),
                 )
 
 

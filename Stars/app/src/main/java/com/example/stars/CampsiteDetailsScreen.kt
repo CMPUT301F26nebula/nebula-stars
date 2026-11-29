@@ -9,9 +9,6 @@ package com.example.stars
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.rememberScrollableState
-import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,17 +27,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,10 +64,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import coil3.compose.AsyncImage
+import com.example.stars.Lottery
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -102,18 +102,29 @@ fun CampsiteDetailsScreen(
     var owner: UserProfile? by remember { mutableStateOf(null) }
 
     // get the existence of a lottery or it's object
-    var lottery: Lottery? by remember { mutableStateOf(null) }
+    var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+
+
+
     LaunchedEffect(campsite.id) {
+
+        var allLotteries = lotteryRepository.getAll()
+
+        lotteryRepository.addListener { updated ->
+            allLotteries = updated.filterNotNull()
+        }
 
         owner = userRepository.getWithId(campsite.ownerId)
 
-        val lotteries = lotteryRepository.getWithUserId(campsite.ownerId)
 
-        for (individualLottery in lotteries) {
+        val tempLotteries = ArrayList<Lottery>()
+        for (individualLottery in allLotteries) {
             if (campsite.id in individualLottery.campsiteIDs) {
-                lottery = individualLottery
+                tempLotteries.add(individualLottery)
             }
         }
+
+        lotteries = tempLotteries
 
     }
 
@@ -133,6 +144,8 @@ fun CampsiteDetailsScreen(
     var ratings by remember(campsite.id) { mutableStateOf<List<Rating>>(emptyList()) }
     // user id -> display name of every user who has written a review
     var reviewerNames by remember(campsite.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // show list of reservations
+    var showLotteries by remember { mutableStateOf(false) }
 
     //loads every review and the names fo the users
     suspend fun loadReviews() {
@@ -158,8 +171,6 @@ fun CampsiteDetailsScreen(
         }
     }
 
-    val currentLottery = lottery
-
     // this is so that the buttons can stack and still have rounded corners on the last button
     var corner by remember { mutableStateOf(10.dp) }
     if (currentUser.permission == UserPermission.ADMIN){
@@ -171,6 +182,34 @@ fun CampsiteDetailsScreen(
         navController = navController,
         title = "CAMPSITE"
     )
+
+
+    if (showLotteries){
+        Dialog(
+            onDismissRequest = { showLotteries = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            content = {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = StarsColors.Background
+                    ),
+                    modifier = Modifier.widthIn(max = 380.dp).heightIn(max = 800.dp).padding(12.dp)
+
+                ) {
+
+                    WaitlistList(
+                        navController,
+                        lotteries,
+                        currentUser,
+                        campsiteRepository,
+                        lotteryRepository
+                    )
+
+                }
+            }
+        )
+    }
+
 
     Column(
         modifier = Modifier
@@ -188,7 +227,7 @@ fun CampsiteDetailsScreen(
                             bottomEnd = corner
                     )
                 )
-                .size(height = 460.dp, width = 310.dp),
+                .size(height = 520.dp, width = 310.dp),
             topBar = {
                 val titleColor = RandomStarsColor.fromId(campsite.id)
                 Row(
@@ -207,6 +246,19 @@ fun CampsiteDetailsScreen(
                         color = RandomStarsColor.contrast(titleColor),
                         modifier = Modifier.weight(0.7f)
                     )
+
+                    // Get campsite location
+                    Button(
+                        onClick = { navController.navigate("location/${campsite.location.latitude},${campsite.location.longitude}") },
+                        shape = RoundedCornerShape(0.dp),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Transparent),
+                        modifier = Modifier.weight(0.3f)
+                    ) {
+                        Icon(
+                            Icons.Default.LocationOn,
+                            contentDescription = "location symbol"
+                        )
+                    }
                 }
             },
             bottomBar = {
@@ -221,46 +273,27 @@ fun CampsiteDetailsScreen(
                                 .height(40.dp)
                                 .fillMaxWidth()
                         ) {
-                            // if there is a lottery show view entrants
-                            if (currentLottery != null) {
-                                Button(
-                                    onClick = { navController.navigate("entrants/${currentLottery.id}") },
-                                    shape = RoundedCornerShape(
-                                        topStart = 0.dp,
-                                        topEnd = 0.dp,
-                                        bottomStart = corner,
-                                        bottomEnd = 0.dp
-                                    ),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                    modifier = Modifier.weight(1F)
-                                ) {
-                                    Text(
-                                        "View Entrants",
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = StarsColors.OnAccent
-                                    )
-                                }
-                            } else {
-                                Button(
-                                    onClick = { navController.navigate("upload lottery") },
-                                    shape = RoundedCornerShape(
-                                        topStart = 0.dp,
-                                        topEnd = 0.dp,
-                                        bottomStart = corner,
-                                        bottomEnd = 0.dp
-                                    ),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                    modifier = Modifier.weight(1F)
-                                ) {
-                                    Text(
-                                        "Create Lottery",
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = StarsColors.OnAccent
-                                    )
-                                }
+
+                            // create lottery
+                            Button(
+                                onClick = { navController.navigate("upload lottery") },
+                                shape = RoundedCornerShape(
+                                    topStart = 0.dp,
+                                    topEnd = 0.dp,
+                                    bottomStart = corner,
+                                    bottomEnd = 0.dp
+                                ),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                modifier = Modifier.weight(1F)
+                            ) {
+                                Text(
+                                    "Create Lottery",
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = StarsColors.OnAccent
+                                )
                             }
+
                             Button(
                                 onClick = {
                                     navController.navigate(
@@ -296,70 +329,30 @@ fun CampsiteDetailsScreen(
                                 .fillMaxWidth()
                         ) {
                             // if there is a lottery show join/leave buttons
-                            if (currentLottery != null) {
-                                // if you are not in the lottery show the join button.
-                                if (currentUser.id !in currentLottery.entrantIDs) {
-                                    Button(
-                                        onClick = {
-                                            // make the new list of entrants with you in it and update firebase
-                                            val enterList = currentLottery.entrantIDs.toMutableList()
-                                            // if you already joined it doesn't do anything
-                                            if (currentUser.id !in enterList) {
-                                                enterList.add(currentUser.id)
-                                                currentLottery.entrantIDs = enterList
-                                                lotteryRepository.addOrUpdate(currentLottery)
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(
-                                            topStart = 0.dp,
-                                            topEnd = 0.dp,
-                                            bottomStart = corner,
-                                            bottomEnd = 0.dp
-                                        ),
-                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                        modifier = Modifier.weight(1F)
-                                    ) {
-                                        Text(
-                                            "Join Lottery",
-                                            textAlign = TextAlign.Center,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = StarsColors.OnAccent,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                // are in the lottery show the exit button
-                                } else {
-                                    Button(
-                                        onClick = {
-                                            // make the new list of entrants with you not in it and update firebase
-                                            val enterList = currentLottery.entrantIDs.toMutableList()
-                                            // if you already left don't try again
-                                            if (currentUser.id in enterList) {
-                                                enterList.remove(currentUser.id)
-                                                currentLottery.entrantIDs = enterList
-                                                lotteryRepository.addOrUpdate(currentLottery)
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(
-                                            topStart = 0.dp,
-                                            topEnd = 0.dp,
-                                            bottomStart = corner,
-                                            bottomEnd = 0.dp
-                                        ),
-                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                        modifier = Modifier.weight(1F)
-                                    ) {
-                                        Text(
-                                            "Exit Lottery",
-                                            textAlign = TextAlign.Center,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = StarsColors.OnAccent,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
+                            if (lotteries.isNotEmpty()) {
+                                // show active lotteries
+                                Button(
+                                    onClick = {showLotteries = true},
+                                    shape = RoundedCornerShape(
+                                        topStart = 0.dp,
+                                        topEnd = 0.dp,
+                                        bottomStart = corner,
+                                        bottomEnd = 0.dp
+                                    ),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                    modifier = Modifier.weight(1F)
+                                ) {
+                                    Text(
+                                        "Show Lotteries",
+                                        textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = StarsColors.OnAccent,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
+
+
                             // if there isn't a lottery, say so.
                             } else {
                                 Button(
@@ -412,9 +405,8 @@ fun CampsiteDetailsScreen(
                     .padding(innerPadding)
                     .background(StarsColors.Surface)
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
             ) {
-                Box(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().height(220.dp)) {
                     // if there is more than one image show the carousel
                     if (campsite.imageIds.size > 1) {
                         // images
@@ -439,6 +431,15 @@ fun CampsiteDetailsScreen(
                             )
                         }
 
+                    }
+                    else if (campsite.imageIds.size == 0){
+                        Column(
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Text("NO IMAGE", style = MaterialTheme.typography.titleLarge)
+                        }
                     }
                 }
 
@@ -499,18 +500,6 @@ fun CampsiteDetailsScreen(
                     Spacer(Modifier.height(4.dp))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Price: $${campsite.price}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    Spacer(Modifier.height(4.dp))
-
-                    Row(
                         modifier = Modifier
                             .fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -520,43 +509,31 @@ fun CampsiteDetailsScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium
                         )
-                    }
 
-                    Spacer(Modifier.height(4.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    ) {
-                        // Get campsite location
-                        NameTag(
-                            // should we not have a human readable location name as well?
-                            // TODO if its not degrees north and degrees west plz change
-                            name = "%.3f° N, ".format(campsite.location.latitude) + "%.3f° W".format(campsite.location.longitude),
-                            id = "${campsite.location.latitude},${campsite.location.longitude}",
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center
-                            ),
-                            label = "Location: ",
-                            navRoute = "location"
+                        Text(
+                            text = "$${campsite.price}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
                         )
                     }
 
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        "Description:", style = MaterialTheme.typography.bodyLarge,
+                        "Description:",
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
                     )
 
                     Spacer(Modifier.height(4.dp))
 
-                    Box(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 0.dp)
-                    ) {
-                        Text(campsite.description)
+                    LazyColumn(modifier = Modifier.padding(horizontal = 10.dp, vertical = 0.dp)
+                        .heightIn(min = 80.dp)) {
+                        item { Text(campsite.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,) }
                     }
 
                     if (showReviewsDialog) {
@@ -654,14 +631,14 @@ fun OwnerViewUserProfiles(navController: NavController, lotteryID: String, userR
 
 
     // column to hold things and make background purple
-    Column(modifier = Modifier
-        .fillMaxSize()
-        .statusBarsPadding()) {
-
-        BackButton(navController)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ScreenHeader(navController = navController, title = "ENTRANTS")
 
         // get the lottery
-        val lottery = runBlocking {lotteryRepository.getWithId(lotteryID)}
+        val lottery = runBlocking { lotteryRepository.getWithId(lotteryID) }
 
         // if there is a lottery (there should always be one but kotlin wanted to make sure)
         if (lottery != null) {
@@ -681,6 +658,7 @@ fun OwnerViewUserProfiles(navController: NavController, lotteryID: String, userR
             }
         }
     }
+
 }
 
 /**
