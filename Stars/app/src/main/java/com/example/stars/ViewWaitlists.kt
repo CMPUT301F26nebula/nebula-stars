@@ -59,16 +59,23 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+/**
+ * the main screen that shows the list of waitlists
+ */
 @Composable
 fun WaitlistListScreen(navController: NavController,
                        lotteryRepository: LotteryRepository,
                        campsiteRepository: CampsiteRepository,
-                       userRepository: UserRepository,
                        currentUser: UserProfile){
+
 
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
+
+    // weather or not to show filters
     var expanded by remember { mutableStateOf(false) }
+
+    // the lotteries that should be shown
     var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
 
@@ -114,6 +121,8 @@ fun WaitlistListScreen(navController: NavController,
         ScreenHeader(
             navController = navController, title = "LOTTERIES",
             contentAfter = {
+
+                // all the filter stuff
                 IconButton(onClick = { expanded = !expanded }) {
 
                     Column() {
@@ -203,21 +212,23 @@ fun WaitlistListScreen(navController: NavController,
             }
         )
 
-        WaitlistList(navController, lotteries, currentUser, campsiteRepository, userRepository, lotteryRepository)
+        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
     }
 
 }
 
 
-
+/**
+ * the list that is shows in the waitlist screen
+ */
 @Composable
 fun WaitlistList(navController: NavController,
                  lotteries: List<Lottery>,
                  currentUser: UserProfile,
                  campsiteRepository: CampsiteRepository,
-                 userRepository: UserRepository,
                  lotteryRepository: LotteryRepository){
 
+    // sort by closest deadline
     val sortedLotteries = lotteries.sortedBy { lottery -> lottery.deadline }
 
     LazyColumn(modifier = Modifier.fillMaxSize(),
@@ -235,7 +246,6 @@ fun WaitlistList(navController: NavController,
                     lottery,
                     currentUser,
                     campsiteRepository,
-                    userRepository,
                     lotteryRepository
                 )
                 Spacer(modifier = Modifier.padding(8.dp))
@@ -245,22 +255,26 @@ fun WaitlistList(navController: NavController,
 
     }
 
-
 }
 
+/**
+ * one single waitlist summary card. can join or leave from it
+ */
 @Composable
 fun WaitlistRow(navController: NavController,
                 lottery: Lottery,
                 currentUser: UserProfile,
                 campsiteRepository: CampsiteRepository,
-                userRepository: UserRepository,
                 lotteryRepository: LotteryRepository){
 
+    // the names of the campsites in the lottery to list
     var campsiteNames by remember { mutableStateOf<List<String>>(emptyList()) }
 
+    // the time till the deadline
     val timeTill = formatDeadline(lottery.deadline)
 
     val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+
 
     LaunchedEffect(Unit) {
         val tempCampsiteNames = ArrayList<String>()
@@ -275,12 +289,15 @@ fun WaitlistRow(navController: NavController,
     }
 
 
+
     Card(modifier = Modifier.heightIn(max = 200.dp).widthIn(max = 320.dp),
         colors = CardDefaults.cardColors(containerColor = StarsColors.Surface),
         onClick = {navController.navigate("waitlist details/${lottery.id}")}){
+
         Column(modifier = Modifier,
             verticalArrangement = Arrangement.SpaceBetween) {
 
+            // the box that shows the countdown to closure
             Box(modifier = Modifier.fillMaxWidth().background(StarsColors.Accent3),
                 ) {
                 Text(
@@ -299,6 +316,7 @@ fun WaitlistRow(navController: NavController,
             }
 
 
+            // the list of campsites
             Text(
                 text = "Campsites: " + campsiteNames.joinToString(", "),
                 maxLines = 1,
@@ -309,6 +327,7 @@ fun WaitlistRow(navController: NavController,
                 textAlign = TextAlign.Start,
             )
 
+            // list of dates available to book
             Text(
                 "Bookable Dates: ${
                     simpleDateFormat.format(Date(lottery.timePeriod.start))
@@ -322,6 +341,7 @@ fun WaitlistRow(navController: NavController,
 
             )
 
+            // how many more people can join
             Text("Remaining Capacity: " + (lottery.waitlistCapacity - lottery.entrantIDs.size),
                 modifier = Modifier.padding(4.dp),
                 style = MaterialTheme.typography.bodyMedium,
@@ -330,7 +350,8 @@ fun WaitlistRow(navController: NavController,
             )
 
 
-            if (timeTill != "Closed") {
+            // show join leave buttons if you are not an owner
+            if (timeTill != "Closed" && currentUser.id !in lottery.ownerIDs) {
 
                 if (currentUser.id !in lottery.entrantIDs) {
                     Button(
@@ -370,18 +391,80 @@ fun WaitlistRow(navController: NavController,
                     }
                 }
             }
+            // show owner buttons if owner in the lottery
+            else {
+
+                Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+
+                    if (timeTill != "Closed") {
+
+                        Button(
+                            onClick = {
+                                navController.navigate("edit lottery ${lottery!!.id}")
+                            },
+                            modifier = Modifier.fillMaxWidth().weight(0.45f),
+                            colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                            shape = RoundedCornerShape(5.dp)
+                        ) {
+                            Text(
+                                "Edit Lottery",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = StarsColors.OnAccent,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = 1.sp,
+                                    maxFontSize = 24.sp,
+                                    stepSize = 1.sp
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.weight(0.1f))
+                    }
+
+
+
+                    Button(
+                        onClick = { navController.navigate("entrants/${lottery!!.id}") },
+                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                        shape = RoundedCornerShape(5.dp)
+                    ) {
+                        Text(
+                            "View Entrants",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = StarsColors.OnAccent,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 1.sp,
+                                maxFontSize = 24.sp,
+                                stepSize = 1.sp
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                }
+            }
 
         }
     }
 
 }
 
+
+/**
+ * the details screen for the waitlist. Shows all campsites with guide links
+ */
 @Composable
 fun WaitlistDetails(navController: NavController,
                     lotteryID: String,
                     currentUser: UserProfile,
                     campsiteRepository: CampsiteRepository,
-                    userRepository: UserRepository,
                     lotteryRepository: LotteryRepository){
 
     var lottery by remember { mutableStateOf<Lottery?>(null) }
@@ -390,12 +473,15 @@ fun WaitlistDetails(navController: NavController,
 
     val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
 
+    // time until closure
     var timeTill by remember { mutableStateOf<String>("") }
 
     var campsitesReady by remember { mutableStateOf(false) }
 
+
     LaunchedEffect(Unit) {
 
+        // update details from firebase
         lotteryRepository.addListener { updated ->
             val lotteries = updated.filterNotNull()
 
@@ -418,19 +504,17 @@ fun WaitlistDetails(navController: NavController,
 
         timeTill = formatDeadline(lottery!!.deadline)
 
-
     }
 
     ScreenHeader(navController = navController,title = "LOTTERY")
 
-
+    // show when everything is loaded
     if (lottery != null && campsitesReady) {
 
 
         Column(modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally) {
-
 
 
             Card(
@@ -442,6 +526,7 @@ fun WaitlistDetails(navController: NavController,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
 
+                    // time till closure
                     Box(
                         modifier = Modifier.fillMaxWidth().background(StarsColors.Accent3),
                     ) {
@@ -506,6 +591,7 @@ fun WaitlistDetails(navController: NavController,
                         }
                     }
 
+                    // bookable dates
                     Text(
                         "Bookable Dates: ${
                             simpleDateFormat.format(Date(lottery!!.timePeriod.start))
@@ -520,6 +606,7 @@ fun WaitlistDetails(navController: NavController,
                     )
 
 
+                    // number of winners
                     Text("Number of Winners: "+ lottery!!.numWinners,
                         modifier = Modifier.padding(4.dp),
                         style = MaterialTheme.typography.bodyLarge,
@@ -527,6 +614,7 @@ fun WaitlistDetails(navController: NavController,
                         textAlign = TextAlign.Start
                         )
 
+                    // number of people who can still join
                     Text(
                         "Remaining Capacity: " + (lottery!!.waitlistCapacity - lottery!!.entrantIDs.size),
                         modifier = Modifier.padding(4.dp),
@@ -536,6 +624,7 @@ fun WaitlistDetails(navController: NavController,
                     )
 
 
+                    // show join leave buttons if not closed
                     if (timeTill != "Closed" && currentUser.id !in lottery!!.ownerIDs) {
 
                         if (currentUser.id !in lottery!!.entrantIDs) {
@@ -581,10 +670,12 @@ fun WaitlistDetails(navController: NavController,
                         }
                     }
 
+                    // show owner buttons
                     if (currentUser.id in lottery!!.ownerIDs) {
 
                         Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
 
+                            // edit if not closed
                             if (timeTill != "Closed") {
 
                                 Button(
@@ -616,6 +707,7 @@ fun WaitlistDetails(navController: NavController,
 
 
 
+                            // always view entrants
                             Button(
                                 onClick = { navController.navigate("entrants/${lottery!!.id}") },
                                 modifier = Modifier.fillMaxWidth().weight(0.45f),
@@ -636,8 +728,6 @@ fun WaitlistDetails(navController: NavController,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
-
-
 
                         }
                     }

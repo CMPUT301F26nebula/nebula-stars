@@ -199,7 +199,6 @@ fun StarsApp(notifs: Boolean = false) {
                 composable("waitlists") { WaitlistListScreen(navController,
                     lotteryRepository,
                     campsiteRepository,
-                    userRepository,
                     currentUser)
                 }
 
@@ -574,7 +573,6 @@ fun StarsApp(notifs: Boolean = false) {
                     lotteryID = lotteryID,
                     currentUser = currentUser,
                     campsiteRepository = campsiteRepository,
-                    userRepository = userRepository,
                     lotteryRepository = lotteryRepository
                 )}
             }

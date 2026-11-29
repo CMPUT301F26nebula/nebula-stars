@@ -202,7 +202,6 @@ fun CampsiteDetailsScreen(
                         lotteries,
                         currentUser,
                         campsiteRepository,
-                        userRepository,
                         lotteryRepository
                     )
 
@@ -631,16 +630,15 @@ fun CampsiteDetailsScreen(
 fun OwnerViewUserProfiles(navController: NavController, lotteryID: String, userRepository: UserRepository, lotteryRepository: LotteryRepository){
 
 
-    ScreenHeader(navController = navController, title = "ENTRANTS")
-
     // column to hold things and make background purple
-    Column(modifier = Modifier
-        .fillMaxSize()) {
-
-        BackButton(navController)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ScreenHeader(navController = navController, title = "ENTRANTS")
 
         // get the lottery
-        val lottery = runBlocking {lotteryRepository.getWithId(lotteryID)}
+        val lottery = runBlocking { lotteryRepository.getWithId(lotteryID) }
 
         // if there is a lottery (there should always be one but kotlin wanted to make sure)
         if (lottery != null) {
@@ -660,6 +658,7 @@ fun OwnerViewUserProfiles(navController: NavController, lotteryID: String, userR
             }
         }
     }
+
 }
 
 /**
