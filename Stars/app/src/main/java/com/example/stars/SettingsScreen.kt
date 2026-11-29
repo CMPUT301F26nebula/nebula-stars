@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -22,13 +21,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import kotlin.math.roundToInt
 
 /**
  * Screen you can get to from the home page, shows all your settings options as well as register as
@@ -69,12 +75,15 @@ fun SettingsScreen(navController: NavController, currentUser: UserProfile, userR
                     bottomStart = 10.dp,
                     bottomEnd = 10.dp
                 )
-            ).padding(10.dp).size(height = 500.dp, width = 310.dp)
+            ).padding(10.dp).width(310.dp).heightIn(min = 500.dp)
         )
         {
 
             // button holding column
-            Column() {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+            ) {
                 // themes
                 Button(
                     onClick = { navController.navigate("themes") },
@@ -85,6 +94,9 @@ fun SettingsScreen(navController: NavController, currentUser: UserProfile, userR
                         contentColor = StarsColors.OnAccent
                     )
                 ) { Text("Themes", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+
+                // text size
+                TextSizeSlider(currentUser, userRepository)
 
                 Spacer(modifier = Modifier.size(10.dp))
 
@@ -247,7 +259,7 @@ fun SettingsScreen(navController: NavController, currentUser: UserProfile, userR
                         text = "Policies & Guidelines",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = StarsColors.OnBackground
+                        color = StarsColors.OnAccent
                     )
                 }
             }
@@ -292,5 +304,38 @@ fun ConfirmCancelButtons(onConfirm: () -> Unit, onCancel: () -> Unit){
         ){
             Text("Cancel", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = StarsColors.OnAccent)
         }
+    }
+}
+
+/**
+ * Slider for the user's text size (85-130%), resizes text live and saves when let go
+ */
+@Composable
+fun TextSizeSlider(currentUser: UserProfile, userRepository: UserRepository) {
+    val scope = rememberCoroutineScope()
+
+    Column(modifier = Modifier.width(300.dp)) {
+        Text(
+            text = "Text size: ${(StarsFont.scale * 100).roundToInt()}%",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = StarsColors.OnSurface
+        )
+        Slider(
+            value = StarsFont.scale,
+            onValueChange = { StarsFont.scale = it },
+            onValueChangeFinished = {
+                currentUser.fontScale = StarsFont.scale.toDouble()
+                scope.launch { userRepository.addOrUpdate(currentUser) }
+            },
+            valueRange = 0.85f..1.3f,
+            steps = 8,
+            colors = SliderDefaults.colors(
+                thumbColor = StarsColors.Highlight,
+                activeTrackColor = StarsColors.Highlight,
+                inactiveTrackColor = StarsColors.OnSurface.copy(alpha = 0.3f)
+            ),
+            modifier = Modifier.fillMaxWidth().testTag("Text size slider")
+        )
     }
 }

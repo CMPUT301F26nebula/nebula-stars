@@ -29,6 +29,7 @@ import androidx.savedstate.SavedState
 import com.google.firebase.firestore.ListenerRegistration
 import com.example.stars.ui.theme.StarsPalette
 import com.example.stars.ui.theme.ThemePresets
+import androidx.compose.runtime.mutableFloatStateOf
 
 object StarsColors {
     // the active theme, changing this recolors the whole app
@@ -49,7 +50,13 @@ object StarsColors {
 
     // fixed colors that dont change with the theme
     val Black = Color(0xFF000000)
+    val White = Color(0xFFFFFFFF)
     val Transparent = Color(0x00FFFFFF)
+}
+
+// the users text size, 1 = normal, and changing it resizes text across the whole app
+object StarsFont {
+    var scale by mutableFloatStateOf(1f)
 }
 
 // premade instance for app consistency
@@ -142,8 +149,17 @@ fun StarsApp(notifs: Boolean = false) {
     }
 
     // apply the user's saved theme whenever their profile loads or the theme changes
-    LaunchedEffect(currentUser.theme) {
-        StarsColors.palette = ThemePresets.byName(currentUser.theme)
+    LaunchedEffect(currentUser.theme, currentUser.customColor, currentUser.customLight) {
+        StarsColors.palette = if (currentUser.theme == ThemePresets.CUSTOM) {
+            ThemePresets.custom(Color(currentUser.customColor), currentUser.customLight)
+        } else {
+            ThemePresets.byName(currentUser.theme)
+        }
+    }
+
+    // apply the user's saved text size when their profile loads
+    LaunchedEffect(currentUser.fontScale) {
+        StarsFont.scale = currentUser.fontScale.toFloat()
     }
 
     // only navigates, never touches currentUser
