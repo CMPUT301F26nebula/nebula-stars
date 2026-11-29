@@ -628,6 +628,22 @@ fun StarsApp(notifs: Boolean = false) {
                     )
                 }
 
+                composable(route = "notification lottery invite/{lotteryID}",
+                    arguments = listOf(
+                        navArgument("lotteryID") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    val lotteryID = backStackEntry.arguments
+                        ?.getString("lotteryID").orEmpty()
+                    NotificationLotteryInvite(
+                        navController = navController,
+                        currentUser = currentUser,
+                        lotteryId = lotteryID,
+                        lotteryRepository = lotteryRepository
+                    )
+                }
             }
 
                 if (!isOnline) {

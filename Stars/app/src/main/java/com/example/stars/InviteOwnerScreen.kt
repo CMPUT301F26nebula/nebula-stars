@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,7 +65,7 @@ fun InviteOwnerScreen(
     https://claude.ai/share/c67ca8f5-33e2-4715-a58d-36c88dbbfe32
      */
     LaunchedEffect(Unit) {
-        lotteryRepository.getWithId(lotteryId)
+        lottery = lotteryRepository.getWithId(lotteryId) ?: Lottery()
         userRepository.getAll().forEach {
             if (it.permission >= UserPermission.OWNER) {
                 owners += it
@@ -134,56 +135,26 @@ fun InviteOwnerRow(navController: NavController,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 )
 
-                /*
                 Spacer(Modifier.height(4.dp))
 
                 Text(
-                    text = "Owned Campsites:",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = StarsColors.OnSurface
+                    text = userProfile.email,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
 
-                if (ownedCampsites.isEmpty()) {
-                    Text(
-                        text = "No campsites found",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = StarsColors.OnSurface
-                    )
-                } else {
-                    // List of campsites
-                    LazyColumn (modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                        .padding(12.dp)
-                    ) {
-                        items(ownedCampsites) { campsite ->
-                            Button(onClick = {
-                                navController.navigate("campsite/${Uri.encode(campsite.id)}")
-                            },
-                                shape = RoundedCornerShape(
-                                    topStart = 5.dp,
-                                    topEnd = 5.dp,
-                                    bottomStart = 5.dp,
-                                    bottomEnd = 5.dp
-                                ),
-                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                modifier = Modifier.fillMaxWidth()
-                            ){
-                                Text(campsite.title,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Start,
-                                    maxLines = 1, autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 20.sp,
-                                        stepSize = 1.sp
-                                    ),
-                                    color = StarsColors.OnAccent
-                                )
-                            }
-                        }
-                    }
-                }
-                */
+                Spacer(Modifier.height(4.dp))
+
+                // used for phone number formating
+                val nanpVisualTransformation = NanpVisualTransformation()
+
+
+                // phone number
+                Text(
+                    text = nanpVisualTransformation.filter(AnnotatedString(userProfile.phone)).text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
             UserProfilePicture(
                 pfpUri,
@@ -192,7 +163,6 @@ fun InviteOwnerRow(navController: NavController,
             )
         }
 
-        // buttons to delete and ban
         Row(
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier.fillMaxWidth().padding(16.dp)
