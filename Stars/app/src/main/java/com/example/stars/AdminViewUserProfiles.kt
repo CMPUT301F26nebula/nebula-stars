@@ -330,11 +330,11 @@ fun AdminCampsiteActions(campsite: Campsite, userRepository: UserRepository, cam
                     bottomStart = 10.dp,
                     bottomEnd = 10.dp
                 ),
-                colors = ButtonDefaults.buttonColors(StarsColors.Surface, StarsColors.OnSurface)
+                colors = ButtonDefaults.buttonColors(StarsColors.Accent3, StarsColors.OnAccent)
             ) {
                 Text("Show Admin Actions",
                     textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
@@ -354,12 +354,12 @@ fun AdminCampsiteActions(campsite: Campsite, userRepository: UserRepository, cam
                     bottomStart = 0.dp,
                     bottomEnd = 0.dp
                 ),
-                colors = ButtonDefaults.buttonColors(StarsColors.Surface, StarsColors.OnSurface)
+                colors = ButtonDefaults.buttonColors(StarsColors.Accent3, StarsColors.OnAccent)
             ) {
                 Text(
                     "Hide Admin Actions",
                     textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
             Row(
