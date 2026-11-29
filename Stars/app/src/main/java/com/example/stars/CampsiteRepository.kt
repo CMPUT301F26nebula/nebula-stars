@@ -6,6 +6,7 @@ package com.example.stars
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.tasks.await
+import okhttp3.internal.notify
 
 /**
  * A container of campsites stored in Firestore
@@ -18,14 +19,34 @@ class CampsiteRepository(private val scope: CoroutineScope):
     suspend fun removeCampsite(id: String) {
         val lotteryRepository = LotteryRepository(scope)
         val imageRepository = ImageRepository(scope)
+        val notificationRepository = NotificationRepository(scope)
 
         for (lottery in lotteryRepository.getWithCampsiteId(id)) {
             lottery.campsiteIDs = lottery.campsiteIDs.filter { it != id }
             lotteryRepository.addOrUpdate(lottery)
             if (lottery.campsiteIDs.isEmpty()) {
                 lotteryRepository.removeWithId(lottery.id)
+
+                for (user in lottery.entrantIDs){
+                    notificationRepository.sendNotification(Notification(
+                        content = "All Campsites Deleted From Lottery, Lottery Deleted",
+                        userId = user)
+                    )
+                }
+
+
+            }
+            else {
+                for (user in lottery.entrantIDs){
+                    notificationRepository.sendNotification(Notification(
+                        content = "${getWithId(id)?.title} Deleted From Lottery",
+                        navDestination = "waitlist details/${lottery.id}",
+                        userId = user)
+                    )
+                }
             }
         }
+
 
         for (imageId in getWithId(id)?.imageIds ?: emptyList()){
             imageRepository.deleteImage(imageId)

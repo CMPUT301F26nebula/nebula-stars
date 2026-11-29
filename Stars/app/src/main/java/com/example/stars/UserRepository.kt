@@ -26,9 +26,59 @@ class UserRepository(private val scope: CoroutineScope):
      * Also edit [user] to be effectively deleted
      */
     suspend fun deleteUser(user: UserProfile) {
-        // TODO: delete all reservations and waiting list positions associated with the user
         val campsiteRepository = CampsiteRepository(scope)
         val imageRepository = ImageRepository(scope)
+        val reservationRepository = ReservationRepository(scope)
+        val lotteryRepository = LotteryRepository(scope)
+        val notificationRepository = NotificationRepository(scope)
+        val chatRepository = ChatRepository(scope)
+
+        for (chat in chatRepository.getWithUserId(user.id)){
+
+            if (chat.users.size == 2){
+                chatRepository.removeWithId(chat.id)
+            }
+            else if (chat.users.size > 2){
+                chatRepository.addOrUpdate(chat.copy(users = chat.users - user.id))
+            }
+            
+        }
+
+        for (notification in notificationRepository.getAll()){
+            if (notification.userId == user.id){
+                notificationRepository.removeWithId(notification.id)
+            }
+        }
+
+
+        for (reservation in reservationRepository.getWithUserId(user.id)){
+            reservationRepository.addOrUpdate(reservation.copy(status = ReservationStatus.CANCELLED_BY_ENTRANT))
+        }
+
+        // delete all userID's in the lottery system and redraw when necessary
+        for (lottery in lotteryRepository.getAll()){
+
+            if (user.id in lottery.entrantIDs){
+                lotteryRepository.addOrUpdate(lottery.copy(entrantIDs = lottery.entrantIDs - user.id))
+            }
+
+            if (user.id in lottery.pendingWinnerIDs){
+                lotteryRepository.addOrUpdate(lottery.copy(pendingWinnerIDs = lottery.pendingWinnerIDs - user.id))
+
+                if (System.currentTimeMillis() < lottery.bookingDeadline){
+                    lotteryRepository.redrawLottery(lottery.id)
+                }
+
+            }
+
+            if (user.id in lottery.confirmedIDs){
+                lotteryRepository.addOrUpdate(lottery.copy(pendingWinnerIDs = lottery.confirmedIDs - user.id))
+
+                if (System.currentTimeMillis() < lottery.bookingDeadline){
+                    lotteryRepository.redrawLottery(lottery.id)
+                }
+            }
+        }
 
         for (campsite in campsiteRepository.getWithUserId(user.id)) {
             campsiteRepository.removeCampsite(campsite.id)
@@ -49,12 +99,11 @@ class UserRepository(private val scope: CoroutineScope):
     /**
      * receives [ownerProfile] and uses it to delete all campsites registered by the owner
      * before demoting him to Entrant and banning him from ever again becoming owner or admin
-     * TODO: notify owner that they have been banned
-     * TODO: notify owner and anyone in a lottery for this site that it has been removed
      */
     suspend fun banOwner(ownerProfile: UserProfile) {
 
         val campsiteRepository = CampsiteRepository(scope)
+        val notificationRepository = NotificationRepository(scope)
         val ownedCampsites = campsiteRepository.getWithUserId(ownerProfile.id)
         for (camp in ownedCampsites) {
             campsiteRepository.removeCampsite(camp.id)
@@ -63,6 +112,11 @@ class UserRepository(private val scope: CoroutineScope):
         ownerProfile.banned = true
         ownerProfile.permission = UserPermission.ENTRANT
         addOrUpdate(ownerProfile)
+        notificationRepository.sendNotification(Notification(
+            userId = ownerProfile.id,
+            content = "You have been banned from being an owner and your campsites and lotteries have been removed"
+            )
+        )
     }
 
     /**

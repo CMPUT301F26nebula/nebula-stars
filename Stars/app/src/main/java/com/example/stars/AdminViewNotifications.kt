@@ -120,36 +120,38 @@ fun AdminNotificationRow(navController: NavController, notification: Notificatio
                 )
                 */
 
-            //Senders
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                Text(
-                    text = "From: ",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
+            if (notification.senderIds.isNotEmpty()) {
+                //Senders
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                    Text(
+                        text = "From: ",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
 
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start
-                ) {
-                    itemsIndexed(senders) { index, sender ->
-                        NameTag(
-                            name = sender,
-                            id = notification.senderIds[index],
-                            style = MaterialTheme.typography.bodyLarge.copy(
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        itemsIndexed(senders) { index, sender ->
+                            NameTag(
+                                name = sender,
+                                id = notification.senderIds[index],
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.Medium
+                                )
+                            )
+
+                            Text(
+                                text = if (index != senders.size - 1) {
+                                    ", "
+                                } else {
+                                    ""
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
-                        )
-
-                        Text(
-                            text = if (index != senders.size - 1) {
-                                ", "
-                            } else {
-                                ""
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
+                        }
                     }
                 }
             }

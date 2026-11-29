@@ -129,6 +129,7 @@ fun StarsApp(notifs: Boolean = false) {
 
     }
 
+
     /**
      * to end of launchEffect generated bty claude conversation starting at:
      * "exlpain to me what this does" followed by code

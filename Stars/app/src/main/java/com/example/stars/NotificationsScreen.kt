@@ -178,39 +178,43 @@ fun NotificationRow(navController: NavController, notificationRepository: Notifi
                         lineHeight = 30.sp
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "From: ",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
+                    if (notification.senderIds.isNotEmpty()) {
 
-                        LazyRow(
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            itemsIndexed(senders) { index, sender ->
-                                NameTag(
-                                    name = sender,
-                                    id = notification.senderIds[index],
-                                    style = MaterialTheme.typography.bodyLarge.copy(
+                            Text(
+                                text = "From: ",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                itemsIndexed(senders) { index, sender ->
+                                    NameTag(
+                                        name = sender,
+                                        id = notification.senderIds[index],
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    )
+
+                                    Text(
+                                        text = if (index != senders.size - 1) {
+                                            ", "
+                                        } else {
+                                            ""
+                                        },
+                                        style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium
                                     )
-                                )
-
-                                Text(
-                                    text = if (index != senders.size - 1) {
-                                        ", "
-                                    } else {
-                                        ""
-                                    },
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                }
                             }
                         }
                     }
@@ -235,13 +239,15 @@ fun NotificationRow(navController: NavController, notificationRepository: Notifi
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    Text(
-                        text = "From: " + senders.filter { it.isNotBlank() }.joinToString(", "),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (notification.senderIds.isNotEmpty()) {
+                        Text(
+                            text = "From: " + senders.filter { it.isNotBlank() }.joinToString(", "),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
