@@ -285,7 +285,8 @@ fun UpdateLotteryScreen(
                                 )
                             },
                             showModeToggle = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            focusRequester = null
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -377,7 +378,7 @@ fun UpdateLotteryScreen(
                             selectableDates = object : SelectableDates {
                                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                                     if (utcTimeMillis <= System.currentTimeMillis()) return false
-                                    if (deadline > 0L && utcTimeMillis <= deadline) return false
+                                    if (deadline > 0L && utcTimeMillis >= deadline) return false
                                     for (campsite in userCampsites) {
                                         if (campsite.id in campsiteIDs) {
                                             for (timeBlock in campsite.availabilitySchedule) {
@@ -403,7 +404,8 @@ fun UpdateLotteryScreen(
                                 )
                             },
                             showModeToggle = true,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp),
+                            focusRequester = null
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))

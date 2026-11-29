@@ -20,7 +20,10 @@ class LotteryRepository(private val scope: CoroutineScope):
      * @return list of all lotteries run by the user, which will be empty if not applicable
      */
     override suspend fun getWithUserId(userId: String): List<Lottery> {
-        return getWhereFieldEquals("ownerID", userId)
+        return collection
+            .whereArrayContains("ownerIDs", userId)
+            .get().await()
+            .toObjects(dataClass)
     }
 
     /**

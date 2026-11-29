@@ -211,7 +211,7 @@ fun RatingDialog(
                 Button(
                     onClick = onDismiss,
                     shape = RectangleShape,
-                    colors = ButtonDefaults.buttonColors(StarsColors.Confirm),
+                    colors = ButtonDefaults.buttonColors(StarsColors.Cancel),
                     modifier = Modifier
                         .weight(1f)
                         .height(40.dp)
@@ -221,7 +221,7 @@ fun RatingDialog(
                 Button(
                     onClick = { onSubmit(stars, comment) },
                     shape = RectangleShape,
-                    colors = ButtonDefaults.buttonColors(StarsColors.Cancel),
+                    colors = ButtonDefaults.buttonColors(StarsColors.Confirm),
                     modifier = Modifier
                         .weight(1f)
                         .height(40.dp)
