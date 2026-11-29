@@ -449,16 +449,34 @@ fun WaitlistRow(navController: NavController,
 
 }
 
+@Composable
+fun WaitlistDetailsScreen(navController: NavController,
+                    lotteryID: String,
+                    currentUser: UserProfile,
+                    campsiteRepository: CampsiteRepository,
+                    lotteryRepository: LotteryRepository) {
+    ScreenHeader(navController = navController,title = "LOTTERY")
+
+    WaitlistDetails(
+        Modifier.fillMaxSize(),
+        navController,
+        lotteryID,
+        currentUser,
+        campsiteRepository,
+        lotteryRepository
+    )
+}
 
 /**
  * the details screen for the waitlist. Shows all campsites with guide links
  */
 @Composable
-fun WaitlistDetails(navController: NavController,
+fun WaitlistDetails(modifier: Modifier = Modifier,
+                    navController: NavController,
                     lotteryID: String,
                     currentUser: UserProfile,
                     campsiteRepository: CampsiteRepository,
-                    lotteryRepository: LotteryRepository){
+                    lotteryRepository: LotteryRepository) {
 
     var lottery by remember { mutableStateOf<Lottery?>(null) }
 
@@ -499,13 +517,12 @@ fun WaitlistDetails(navController: NavController,
 
     }
 
-    ScreenHeader(navController = navController,title = "LOTTERY")
 
     // show when everything is loaded
     if (lottery != null && campsitesReady) {
 
 
-        Column(modifier = Modifier.fillMaxSize(),
+        Column(modifier = modifier,
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally) {
 

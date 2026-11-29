@@ -599,7 +599,7 @@ fun StarsApp(notifs: Boolean = false) {
                 ){backStackEntry ->
                     val lotteryID = backStackEntry.arguments
                         ?.getString("lotteryID").orEmpty()
-                    WaitlistDetails(
+                    WaitlistDetailsScreen(
                     navController = navController,
                     lotteryID = lotteryID,
                     currentUser = currentUser,
@@ -641,7 +641,8 @@ fun StarsApp(notifs: Boolean = false) {
                         navController = navController,
                         currentUser = currentUser,
                         lotteryId = lotteryID,
-                        lotteryRepository = lotteryRepository
+                        lotteryRepository = lotteryRepository,
+                        campsiteRepository = campsiteRepository
                     )
                 }
             }
