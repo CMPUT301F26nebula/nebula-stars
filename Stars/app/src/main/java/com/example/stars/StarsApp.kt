@@ -202,6 +202,12 @@ fun StarsApp(notifs: Boolean = false) {
                     currentUser)
                 }
 
+                composable("owner lotteries") { OwnerViewOwnLotteries(navController,
+                    lotteryRepository,
+                    campsiteRepository,
+                    currentUser)
+                }
+
                 composable("reservations") {
                     ReservationCalendarScreen(
                         navController,

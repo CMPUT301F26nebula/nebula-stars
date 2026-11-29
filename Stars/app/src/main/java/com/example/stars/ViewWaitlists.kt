@@ -52,12 +52,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.stars.Lottery
 import kotlin.time.Clock
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.collections.ArrayList
 
 /**
  * the main screen that shows the list of waitlists
@@ -392,7 +394,7 @@ fun WaitlistRow(navController: NavController,
                 }
             }
             // show owner buttons if owner in the lottery
-            else {
+            else if (currentUser.id in lottery.ownerIDs){
 
                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
 
@@ -735,6 +737,52 @@ fun WaitlistDetails(navController: NavController,
                 }
             }
         }
+    }
+
+}
+
+
+@Composable
+fun OwnerViewOwnLotteries(navController: NavController,
+                          lotteryRepository: LotteryRepository,
+                          campsiteRepository: CampsiteRepository,
+                          currentUser: UserProfile){
+
+    var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var filter by remember { mutableStateOf("") }
+
+    // weather or not to show filters
+    var expanded by remember { mutableStateOf(false) }
+
+    // the lotteries that should be shown
+    var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+
+
+    LaunchedEffect(Unit){
+
+        lotteryRepository.addListener { updated ->
+            lotteries = updated.filterNotNull()
+        }
+    }
+
+    val tempSelectedList = ArrayList<Lottery>()
+
+    for (lottery in lotteries){
+        if (currentUser.id in lottery.ownerIDs){
+            tempSelectedList.add(lottery)
+        }
+    }
+
+    selectedLottries = tempSelectedList
+
+
+    Column(modifier = Modifier.fillMaxSize()) {
+
+        ScreenHeader(
+            navController = navController, title = "LOTTERIES"
+        )
+
+        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
     }
 
 }
