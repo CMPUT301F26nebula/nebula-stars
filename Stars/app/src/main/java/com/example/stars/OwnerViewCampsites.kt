@@ -89,7 +89,7 @@ fun OwnerViewCampsites(navController: NavController,
             } else {
                 // List of campsites
                 LazyColumn {
-                    itemsIndexed(campsites) { index, campsite ->
+                    itemsIndexed(myCampsites) { index, campsite ->
 
                         CampsiteRow(
                             campsite = campsite,

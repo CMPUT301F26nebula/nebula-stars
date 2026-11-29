@@ -123,6 +123,16 @@ fun UpdateCampsiteScreen(
     var ratingCount by remember { mutableIntStateOf(0) }
     var campsiteExists by remember(campsiteId) { mutableStateOf(false) }
 
+    //boolean flags for submit button.
+    var titleReady by remember { mutableStateOf(false) }
+    var descriptionReady by remember { mutableStateOf(false) }
+    var priceReady by remember { mutableStateOf(false) }
+    var capacityReady by remember { mutableStateOf(false) }
+    var rulesReady by remember { mutableStateOf(false) }
+    var availabilityReady by remember { mutableStateOf(false) }
+    var locationReady by remember { mutableStateOf(false) }
+
+
     // Shapes matching theme
     val fieldShape = RoundedCornerShape(
         topStart = 10.dp,
@@ -724,7 +734,9 @@ fun UpdateCampsiteScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .size(height = 50.dp, width = 300.dp)
-                                .testTag("submitCampsite")
+                                .testTag("submitCampsite"),
+                            enabled = title.isNotEmpty() && description.isNotEmpty() && capacity >= 1 && rules.isNotEmpty() &&
+                            availabilitySchedule.isNotEmpty() && location != LocationCoordinates(0.0, 0.0)
                         ) {
                             Text("Submit", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         }

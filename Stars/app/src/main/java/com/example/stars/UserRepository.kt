@@ -41,7 +41,7 @@ class UserRepository(private val scope: CoroutineScope):
             else if (chat.users.size > 2){
                 chatRepository.addOrUpdate(chat.copy(users = chat.users - user.id))
             }
-            
+
         }
 
         for (notification in notificationRepository.getAll()){

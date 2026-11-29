@@ -144,342 +144,378 @@ fun NotificationLotteryConfirmation(
         endDate = dateRangePickerState.selectedEndDateMillis ?: 0L
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-        verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        ScreenHeader(Modifier, navController, "Confirm Reservation")
+    if (System.currentTimeMillis() < lottery.bookingDeadline) {
+        Column(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ScreenHeader(Modifier, navController, "Confirm Reservation")
 
-        if (lottery.pendingWinnerIDs.contains(currentUser.id)) {
-            // Campsite Selector
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (campsites.size > 1) {
-                    Button(
-                        modifier = Modifier.border(
-                            1.dp,
-                            StarsColors.OnBackground,
-                            RoundedCornerShape(24.dp)
-                        ),
-                        onClick = {
-                            selectedCampsiteIndex -= 1
-                            if (selectedCampsiteIndex < 0) {
-                                selectedCampsiteIndex = campsites.size - 1
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StarsColors.Transparent,
-                            contentColor = StarsColors.OnBackground
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = null,
-                            tint = StarsColors.OnBackground,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    campsites.getOrNull(selectedCampsiteIndex)?.title ?: "No Campsites Found",
-                    modifier = Modifier.fillMaxWidth().weight(1.0f),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 30.sp,
-                    textAlign = TextAlign.Center,
-                    color = StarsColors.OnBackground
-                )
-
-                if (campsites.size > 1) {
-                    Button(
-                        modifier = Modifier.border(
-                            1.dp,
-                            StarsColors.OnBackground,
-                            RoundedCornerShape(24.dp)
-                        ),
-                        onClick = {
-                            selectedCampsiteIndex += 1
-                            selectedCampsiteIndex %= campsites.size
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StarsColors.Transparent,
-                            contentColor = StarsColors.OnBackground
-                        )
-                    ) {
-
-                        Icon(
-                            imageVector = Icons.Default.ArrowForward,
-                            contentDescription = null,
-                            tint = StarsColors.OnBackground,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-            }
-
-            Box(Modifier
-                .fillMaxSize()
-                .padding(30.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(StarsColors.Surface)
-                .weight(1.0f)
-            ) {
-                DateRangePicker(
-                    state = dateRangePickerState,
+            if (lottery.pendingWinnerIDs.contains(currentUser.id)) {
+                // Campsite Selector
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(5.dp)
-                        .clip(RoundedCornerShape(5.dp)),
-                    dateFormatter = DatePickerDefaults.dateFormatter(selectedDateSkeleton = "MMMd"),
-                    colors = DatePickerDefaults.colors(
-                        containerColor = StarsColors.OnSurface,
-                        titleContentColor = StarsColors.OnBackground,
-                        headlineContentColor = StarsColors.OnBackground,
-                        weekdayContentColor = StarsColors.OnBackground,
-                        subheadContentColor = StarsColors.OnBackground,
-                        navigationContentColor = StarsColors.OnBackground,
-                        dayContentColor = StarsColors.Highlight,
-                        disabledDayContentColor = StarsColors.Muted,
-                        selectedDayContentColor = StarsColors.OnAccent,
-                        selectedDayContainerColor = StarsColors.Accent1,
-                        todayContentColor = StarsColors.Highlight,
-                        todayDateBorderColor = StarsColors.Accent3,
-                        dayInSelectionRangeContainerColor = StarsColors.Transparent,
-                        dayInSelectionRangeContentColor = StarsColors.OnBackground,
-                        dividerColor = StarsColors.OnBackground,
-                        dateTextFieldColors = TextFieldDefaults.colors(
-                            focusedTextColor = StarsColors.OnBackground,
-                            unfocusedTextColor = StarsColors.OnBackground,
-                            errorTextColor = StarsColors.OnBackground,
-                            focusedContainerColor = StarsColors.OnSurface,
-                            unfocusedContainerColor = StarsColors.OnSurface,
-                            errorContainerColor = StarsColors.OnSurface,
-                            // A label is the text above it when something is typed
-                            focusedLabelColor = StarsColors.OnBackground,
-                            unfocusedLabelColor = StarsColors.Muted,
-                            // An indicator is the outline color
-                            focusedIndicatorColor = StarsColors.OnBackground,
-                            unfocusedIndicatorColor = StarsColors.Muted,
-                            cursorColor = StarsColors.OnBackground
-                        )
-                    ),
-                    title = { Text(
-                        "Select Date",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 30.sp,
-                        textAlign = TextAlign.Center
-                    ) }
-                )
-            }
-
-            // Accept/Decline prompt
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                if (!decline && !accept) {
-                    Button(
-                        onClick = {
-                            accept = true
-                        },
-                        //enabled = (startDate.timeInMillis > 0 && endDate.timeInMillis > 0),
-                        enabled = (startDate > 0 && endDate > 0),
-                        shape = RoundedCornerShape(
-                            5.dp
-                        ),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StarsColors.Confirm,
-                            contentColor = StarsColors.OnAccent,
-                            disabledContainerColor = StarsColors.Muted,
-                            disabledContentColor = StarsColors.OnAccent,
-                        ),
-                        border = BorderStroke(2.dp, StarsColors.OnBackground)
-                    ) {
-                        Text("Accept")
-                    }
-
-                    Button(
-                        onClick = {
-                            decline = true
-                        },
-                        shape = RoundedCornerShape(
-                            5.dp
-                        ),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StarsColors.Cancel,
-                            contentColor = StarsColors.OnAccent
-                        ),
-                        border = BorderStroke(2.dp, StarsColors.OnBackground)
-                    ) {
-                        Text("Decline")
-                    }
-                } else {
-
-                    Dialog(
-                        onDismissRequest = {},
-                        properties = DialogProperties(usePlatformDefaultWidth = false),
-                        content = {
-                        Card(modifier = Modifier.padding(16.dp)){
-                            Column() {
-
-                                Row(
-                                    Modifier.fillMaxWidth().background(color = StarsColors.Accent2)
-                                ) {
-                                    Text(
-                                        "Rules",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Medium,
-                                        color = StarsColors.OnAccent,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (campsites.size > 1) {
+                        Button(
+                            modifier = Modifier.border(
+                                1.dp,
+                                StarsColors.OnBackground,
+                                RoundedCornerShape(24.dp)
+                            ),
+                            onClick = {
+                                selectedCampsiteIndex -= 1
+                                if (selectedCampsiteIndex < 0) {
+                                    selectedCampsiteIndex = campsites.size - 1
                                 }
-
-                                LazyColumn(modifier = Modifier.padding(horizontal = 10.dp, vertical = 0.dp)
-                                    .height(167.dp)) {
-                                    item { Text(campsites[selectedCampsiteIndex].rules,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,) }
-                                }
-
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween) {
-
-                                    Button(
-                                        onClick = {
-                                            if (accept) {
-                                                val reservationId = Reservation.uniqueIdFrom(
-                                                    currentUser.id,
-                                                    campsites[selectedCampsiteIndex].id,
-                                                    EpochRange(startDate, endDate)
-                                                )
-
-                                                lotteryRepository.addOrUpdate(
-                                                    Lottery(
-                                                        id = lottery.id,
-                                                        ownerIDs = lottery.ownerIDs,
-                                                        campsiteIDs = lottery.campsiteIDs,
-                                                        timePeriod = lottery.timePeriod,
-                                                        deadline = lottery.deadline,
-                                                        numWinners = lottery.numWinners,
-                                                        entrantIDs = lottery.entrantIDs,
-                                                        waitlistCapacity = lottery.waitlistCapacity,
-                                                        pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
-                                                        confirmedIDs = (lottery.confirmedIDs + currentUser.id)
-                                                    )
-                                                )
-
-                                                reservationRepository.addOrUpdate(
-                                                    Reservation(
-                                                        reservationId,
-                                                        EpochRange(startDate, endDate),
-                                                        ReservationStatus.ACCEPTED,
-                                                        currentUser.id,
-                                                        campsites[selectedCampsiteIndex].id
-                                                    )
-                                                )
-
-                                                // Send reservation csv
-                                                notificationRepository.sendNotification(
-                                                    Notification(
-                                                        UUID.randomUUID().toString(),
-                                                        userId = currentUser.id,
-                                                        content = "Reservation made for ${campsites[selectedCampsiteIndex].title} " +
-                                                                "from ${
-                                                                    SimpleDateFormat.getDateInstance()
-                                                                        .format(startDate)
-                                                                } " +
-                                                                "to ${
-                                                                    SimpleDateFormat.getDateInstance()
-                                                                        .format(endDate)
-                                                                }",
-                                                        navDestination = "reservation csv/${
-                                                            Uri.encode(
-                                                                reservationId
-                                                            )
-                                                        }",
-                                                        senderIds = lottery.ownerIDs,
-                                                    )
-                                                )
-
-                                            } else if (decline) {
-                                                lotteryRepository.addOrUpdate(
-                                                    Lottery(
-                                                        id = lottery.id,
-                                                        ownerIDs = lottery.ownerIDs,
-                                                        campsiteIDs = lottery.campsiteIDs,
-                                                        timePeriod = lottery.timePeriod,
-                                                        deadline = lottery.deadline,
-                                                        numWinners = lottery.numWinners,
-                                                        entrantIDs = lottery.entrantIDs.filter { it != currentUser.id },
-                                                        waitlistCapacity = lottery.waitlistCapacity,
-                                                        pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
-                                                        confirmedIDs = lottery.confirmedIDs
-                                                    )
-                                                )
-
-                                                notificationRepository.redrawLottery(lottery.id)
-                                            }
-
-                                            navController.popBackStack()
-                                        },
-                                        shape = RoundedCornerShape(
-                                            5.dp
-                                        ),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = StarsColors.Confirm,
-                                            contentColor = StarsColors.OnAccent
-                                        ),
-                                        border = BorderStroke(2.dp, StarsColors.OnBackground)
-                                    ) {
-                                        Text("Confirm")
-                                    }
-
-                                    Button(
-                                        onClick = {
-                                            accept = false
-                                            decline = false
-                                        },
-                                        shape = RoundedCornerShape(
-                                            5.dp
-                                        ),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = StarsColors.Accent1,
-                                            contentColor = StarsColors.OnAccent
-                                        ),
-                                        border = BorderStroke(2.dp, StarsColors.OnBackground)
-                                    ) {
-                                        Text("Cancel")
-                                    }
-                                }
-
-                            }
-
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StarsColors.Transparent,
+                                contentColor = StarsColors.OnBackground
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = null,
+                                tint = StarsColors.OnBackground,
+                                modifier = Modifier.size(28.dp)
+                            )
                         }
                     }
 
+                    Text(
+                        campsites.getOrNull(selectedCampsiteIndex)?.title ?: "No Campsites Found",
+                        modifier = Modifier.fillMaxWidth().weight(1.0f),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 30.sp,
+                        textAlign = TextAlign.Center,
+                        color = StarsColors.OnBackground
+                    )
+
+                    if (campsites.size > 1) {
+                        Button(
+                            modifier = Modifier.border(
+                                1.dp,
+                                StarsColors.OnBackground,
+                                RoundedCornerShape(24.dp)
+                            ),
+                            onClick = {
+                                selectedCampsiteIndex += 1
+                                selectedCampsiteIndex %= campsites.size
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StarsColors.Transparent,
+                                contentColor = StarsColors.OnBackground
+                            )
+                        ) {
+
+                            Icon(
+                                imageVector = Icons.Default.ArrowForward,
+                                contentDescription = null,
+                                tint = StarsColors.OnBackground,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(30.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(StarsColors.Surface)
+                        .weight(1.0f)
+                ) {
+                    DateRangePicker(
+                        state = dateRangePickerState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(5.dp)
+                            .clip(RoundedCornerShape(5.dp)),
+                        dateFormatter = DatePickerDefaults.dateFormatter(selectedDateSkeleton = "MMMd"),
+                        colors = DatePickerDefaults.colors(
+                            containerColor = StarsColors.OnSurface,
+                            titleContentColor = StarsColors.OnBackground,
+                            headlineContentColor = StarsColors.OnBackground,
+                            weekdayContentColor = StarsColors.OnBackground,
+                            subheadContentColor = StarsColors.OnBackground,
+                            navigationContentColor = StarsColors.OnBackground,
+                            dayContentColor = StarsColors.Highlight,
+                            disabledDayContentColor = StarsColors.Muted,
+                            selectedDayContentColor = StarsColors.OnAccent,
+                            selectedDayContainerColor = StarsColors.Accent1,
+                            todayContentColor = StarsColors.Highlight,
+                            todayDateBorderColor = StarsColors.Accent3,
+                            dayInSelectionRangeContainerColor = StarsColors.Transparent,
+                            dayInSelectionRangeContentColor = StarsColors.OnBackground,
+                            dividerColor = StarsColors.OnBackground,
+                            dateTextFieldColors = TextFieldDefaults.colors(
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                errorTextColor = StarsColors.OnBackground,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                errorContainerColor = StarsColors.OnSurface,
+                                // A label is the text above it when something is typed
+                                focusedLabelColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.Muted,
+                                // An indicator is the outline color
+                                focusedIndicatorColor = StarsColors.OnBackground,
+                                unfocusedIndicatorColor = StarsColors.Muted,
+                                cursorColor = StarsColors.OnBackground
+                            )
+                        ),
+                        title = {
+                            Text(
+                                "Select Date",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 30.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    )
+                }
+
+                // Accept/Decline prompt
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    if (!decline && !accept) {
+                        Button(
+                            onClick = {
+                                accept = true
+                            },
+                            //enabled = (startDate.timeInMillis > 0 && endDate.timeInMillis > 0),
+                            enabled = (startDate > 0 && endDate > 0),
+                            shape = RoundedCornerShape(
+                                5.dp
+                            ),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StarsColors.Confirm,
+                                contentColor = StarsColors.OnAccent,
+                                disabledContainerColor = StarsColors.Muted,
+                                disabledContentColor = StarsColors.OnAccent,
+                            ),
+                            border = BorderStroke(2.dp, StarsColors.OnBackground)
+                        ) {
+                            Text("Accept")
+                        }
+
+                        Button(
+                            onClick = {
+                                decline = true
+                            },
+                            shape = RoundedCornerShape(
+                                5.dp
+                            ),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StarsColors.Cancel,
+                                contentColor = StarsColors.OnAccent
+                            ),
+                            border = BorderStroke(2.dp, StarsColors.OnBackground)
+                        ) {
+                            Text("Decline")
+                        }
+                    } else {
+
+                        Dialog(
+                            onDismissRequest = {},
+                            properties = DialogProperties(usePlatformDefaultWidth = false),
+                            content = {
+                                Card(modifier = Modifier.padding(16.dp)) {
+                                    Column() {
+
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .background(color = StarsColors.Accent2)
+                                        ) {
+                                            Text(
+                                                "Rules",
+                                                style = MaterialTheme.typography.titleLarge,
+                                                fontWeight = FontWeight.Medium,
+                                                color = StarsColors.OnAccent,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
+
+                                        LazyColumn(
+                                            modifier = Modifier.padding(
+                                                horizontal = 10.dp,
+                                                vertical = 0.dp
+                                            )
+                                                .height(167.dp)
+                                        ) {
+                                            item {
+                                                Text(
+                                                    campsites[selectedCampsiteIndex].rules,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                )
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+
+                                            Button(
+                                                onClick = {
+                                                    if (accept) {
+                                                        val reservationId =
+                                                            Reservation.uniqueIdFrom(
+                                                                currentUser.id,
+                                                                campsites[selectedCampsiteIndex].id,
+                                                                EpochRange(startDate, endDate)
+                                                            )
+
+                                                        lotteryRepository.addOrUpdate(
+                                                            Lottery(
+                                                                id = lottery.id,
+                                                                ownerIDs = lottery.ownerIDs,
+                                                                campsiteIDs = lottery.campsiteIDs,
+                                                                timePeriod = lottery.timePeriod,
+                                                                deadline = lottery.deadline,
+                                                                numWinners = lottery.numWinners,
+                                                                entrantIDs = lottery.entrantIDs,
+                                                                waitlistCapacity = lottery.waitlistCapacity,
+                                                                pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
+                                                                confirmedIDs = (lottery.confirmedIDs + currentUser.id)
+                                                            )
+                                                        )
+
+                                                        reservationRepository.addOrUpdate(
+                                                            Reservation(
+                                                                reservationId,
+                                                                EpochRange(startDate, endDate),
+                                                                ReservationStatus.ACCEPTED,
+                                                                currentUser.id,
+                                                                campsites[selectedCampsiteIndex].id
+                                                            )
+                                                        )
+
+                                                        // Send reservation csv
+                                                        notificationRepository.sendNotification(
+                                                            Notification(
+                                                                UUID.randomUUID().toString(),
+                                                                userId = currentUser.id,
+                                                                content = "Reservation made for ${campsites[selectedCampsiteIndex].title} " +
+                                                                        "from ${
+                                                                            SimpleDateFormat.getDateInstance()
+                                                                                .format(startDate)
+                                                                        } " +
+                                                                        "to ${
+                                                                            SimpleDateFormat.getDateInstance()
+                                                                                .format(endDate)
+                                                                        }",
+                                                                navDestination = "reservation csv/${
+                                                                    Uri.encode(
+                                                                        reservationId
+                                                                    )
+                                                                }",
+                                                                senderIds = lottery.ownerIDs,
+                                                            )
+                                                        )
+
+                                                    } else if (decline) {
+                                                        lotteryRepository.addOrUpdate(
+                                                            Lottery(
+                                                                id = lottery.id,
+                                                                ownerIDs = lottery.ownerIDs,
+                                                                campsiteIDs = lottery.campsiteIDs,
+                                                                timePeriod = lottery.timePeriod,
+                                                                deadline = lottery.deadline,
+                                                                numWinners = lottery.numWinners,
+                                                                entrantIDs = lottery.entrantIDs.filter { it != currentUser.id },
+                                                                waitlistCapacity = lottery.waitlistCapacity,
+                                                                pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
+                                                                confirmedIDs = lottery.confirmedIDs
+                                                            )
+                                                        )
+
+                                                        notificationRepository.redrawLottery(lottery.id)
+                                                    }
+
+                                                    navController.popBackStack()
+                                                },
+                                                shape = RoundedCornerShape(
+                                                    5.dp
+                                                ),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = StarsColors.Confirm,
+                                                    contentColor = StarsColors.OnAccent
+                                                ),
+                                                border = BorderStroke(
+                                                    2.dp,
+                                                    StarsColors.OnBackground
+                                                )
+                                            ) {
+                                                Text("Confirm")
+                                            }
+
+                                            Button(
+                                                onClick = {
+                                                    accept = false
+                                                    decline = false
+                                                },
+                                                shape = RoundedCornerShape(
+                                                    5.dp
+                                                ),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = StarsColors.Accent1,
+                                                    contentColor = StarsColors.OnAccent
+                                                ),
+                                                border = BorderStroke(
+                                                    2.dp,
+                                                    StarsColors.OnBackground
+                                                )
+                                            ) {
+                                                Text("Cancel")
+                                            }
+                                        }
+
+                                    }
+
+                                }
+                            }
+
+                        )
+                    }
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "LOTTERY NOT FOUND",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 50.sp,
+                        color = StarsColors.OnBackground,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 50.sp
                     )
                 }
             }
-        } else {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    "LOTTERY NOT FOUND",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 50.sp,
-                    color = StarsColors.OnBackground,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 50.sp
-                )
-            }
+        }
+    }
+    else {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                "BOOKING DEADLINE PAST",
+                fontWeight = FontWeight.Bold,
+                fontSize = 50.sp,
+                color = StarsColors.OnBackground,
+                textAlign = TextAlign.Center,
+                lineHeight = 50.sp
+            )
         }
     }
 }

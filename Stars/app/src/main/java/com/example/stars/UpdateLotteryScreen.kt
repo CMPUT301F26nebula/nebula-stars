@@ -71,6 +71,14 @@ import java.util.UUID
  * @param lotteryRepo The global lottery repository
  * @param lotteryId The ID of the lottery to update, or leave empty to make a new one
  */
+
+/*
+this function was re-written by claude prompt: code + "I have the problem that you can select dates
+before the buttons are enabled and then hit set even if the dates now lie outside to permissable ranges.
+How do I fix this?" + "write the whole function out."
+claude sonnet 5.5 2026-11-29
+https://claude.ai/share/8bc66c9d-ede8-4142-ac53-2e2698d5026b
+ */
 @Composable
 fun UpdateLotteryScreen(
     navController: NavController,
@@ -79,8 +87,9 @@ fun UpdateLotteryScreen(
     lotteryRepo: LotteryRepository,
     lotteryId: String = UUID.randomUUID().toString()
 ) {
-    // Set up
-    // Variables to store working copy of the lottery
+    // ------------------------------------------------------------------
+    // Working copy of the lottery
+    // ------------------------------------------------------------------
     val ownerIDs = remember { mutableStateListOf<String>() }
     val campsiteIDs = remember { mutableStateListOf<String>() }
     var timePeriod by remember { mutableStateOf(EpochRange()) }
@@ -90,12 +99,18 @@ fun UpdateLotteryScreen(
     var waitlistCapacity by remember { mutableIntStateOf(0) }
     val pendingWinnerIDs = remember { mutableStateListOf<String>() }
     val confirmedIDs = remember { mutableStateListOf<String>() }
+    var bookingDeadline by remember { mutableLongStateOf((-1.0).toLong()) }
 
     val userCampsites = remember { mutableStateListOf<Campsite>() }
 
     val keyboardController = LocalSoftwareKeyboardController.current
 
+    // Other lotteries that use any of the selected campsites (excluding this one)
+    val otherLotteries = remember { mutableStateListOf<Lottery>() }
+
+    // ------------------------------------------------------------------
     // Shapes matching theme
+    // ------------------------------------------------------------------
     val fieldShape = RoundedCornerShape(
         topStart = 10.dp,
         topEnd = 10.dp,
@@ -110,6 +125,67 @@ fun UpdateLotteryScreen(
         bottomEnd = 10.dp
     )
 
+    // ------------------------------------------------------------------
+    // Validators: single source of truth, used by BOTH the calendars
+    // (selectableDates) and the buttons (enabled), so they can't disagree.
+    // They read snapshot state, so anything using them recomposes when
+    // upstream values change.
+    // ------------------------------------------------------------------
+    fun isValidDeadline(ms: Long): Boolean =
+        ms > System.currentTimeMillis()
+
+    fun isValidBookingDeadline(ms: Long): Boolean =
+        ms > System.currentTimeMillis() && deadline > 0L && ms > deadline
+
+    fun isValidReservationDay(ms: Long): Boolean {
+        if (ms <= System.currentTimeMillis()) return false
+        if (deadline > 0L && ms <= deadline) return false
+        if (bookingDeadline > 0L && ms <= bookingDeadline) return false
+
+        // Must fall inside at least one availability block of every selected campsite
+        for (campsite in userCampsites) {
+            if (campsite.id in campsiteIDs) {
+                if (campsite.availabilitySchedule.none { ms >= it.start && ms <= it.end }) {
+                    return false
+                }
+            }
+        }
+
+        /*
+        from claude prompt: "what is the code for 2 overlapping epochs"
+        claude sonnet 5.5, 2026-11-29
+        https://claude.ai/share/84b82f23-3aef-4f6f-af3e-2b24d9c15f0b
+         */
+        // Must not fall inside another lottery's reservation period
+        if (otherLotteries.any { ms in it.timePeriod.start..it.timePeriod.end }) {
+            return false
+        }
+        return true
+    }
+
+    fun isValidReservationRange(start: Long, end: Long): Boolean {
+        if (end < start) return false
+        if (!isValidReservationDay(start) || !isValidReservationDay(end)) return false
+        // The whole range must not overlap (or contain) another lottery's period
+        return otherLotteries.none { start <= it.timePeriod.end && end >= it.timePeriod.start }
+    }
+
+    // ------------------------------------------------------------------
+    // Derived readiness flags (replace the old mutableStateOf(false) flags).
+    // If anything upstream changes, everything downstream becomes "not ready".
+    // ------------------------------------------------------------------
+    val numWinnersReady = numWinners > 0
+    val waitlistCapacityReady = numWinnersReady && waitlistCapacity >= numWinners
+    val deadlineReady = waitlistCapacityReady && deadline > 0L && isValidDeadline(deadline)
+    val bookingDeadlineReady =
+        deadlineReady && bookingDeadline > 0L && isValidBookingDeadline(bookingDeadline)
+    val campsiteIDsReady = bookingDeadlineReady && campsiteIDs.isNotEmpty()
+    val timePeriodReady = campsiteIDsReady && timePeriod.start > 0L &&
+            isValidReservationRange(timePeriod.start, timePeriod.end)
+
+    // ------------------------------------------------------------------
+    // Load data
+    // ------------------------------------------------------------------
     // If a lottery matching the ID exists, get its info and fill in
     LaunchedEffect(Unit) {
         val oldLottery = lotteryRepo.getWithId(lotteryId)
@@ -123,6 +199,7 @@ fun UpdateLotteryScreen(
             waitlistCapacity = oldLottery.waitlistCapacity
             pendingWinnerIDs.addAll(oldLottery.pendingWinnerIDs)
             confirmedIDs.addAll(oldLottery.confirmedIDs)
+            bookingDeadline = oldLottery.bookingDeadline
         }
     }
 
@@ -132,9 +209,26 @@ fun UpdateLotteryScreen(
         userCampsites.addAll(campsiteRepo.getWithUserId(currentUser.id))
     }
 
+    LaunchedEffect(campsiteIDs.toList()) {
+        try {
+            val loaded = campsiteIDs
+                .flatMap { id -> lotteryRepo.getWithCampsiteId(id) }
+                .filter { it.id != lotteryId }
+                .distinctBy { it.id }
+            otherLotteries.clear()
+            otherLotteries.addAll(loaded)
+        } catch (e: Exception) {
+            Log.e("UpdateLottery", "Failed to load other lotteries", e)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // UI
+    // ------------------------------------------------------------------
     Column(
         modifier = Modifier
-            .fillMaxSize().imePadding(),
+            .fillMaxSize()
+            .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
@@ -147,7 +241,7 @@ fun UpdateLotteryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
@@ -157,7 +251,7 @@ fun UpdateLotteryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(StarsColors.Surface, shape = cardShape)
-                    .padding(16.dp)
+                    .padding(8.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -174,7 +268,8 @@ fun UpdateLotteryScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     if (deadline <= 0.toLong() || deadline > System.currentTimeMillis()) {
-                        // Input fields
+
+                        // ---------------- Number of winners ----------------
                         Text(
                             "NUMBER OF WINNERS",
                             fontSize = 20.sp,
@@ -199,9 +294,13 @@ fun UpdateLotteryScreen(
                                 focusedLabelColor = StarsColors.OnBackground
                             ),
                             shape = fieldShape,
-                            modifier = Modifier.fillMaxWidth().testTag("numWinnersInput"),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Done),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("numWinnersInput"),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done
+                            ),
                             keyboardActions = KeyboardActions(
                                 onDone = { keyboardController?.hide() }
                             ),
@@ -210,6 +309,7 @@ fun UpdateLotteryScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        // ---------------- Max entrants ----------------
                         Text(
                             "MAX NUMBER OF ENTRANTS",
                             fontSize = 20.sp,
@@ -237,18 +337,23 @@ fun UpdateLotteryScreen(
                                 focusedLabelColor = StarsColors.OnBackground
                             ),
                             shape = fieldShape,
-                            modifier = Modifier.fillMaxWidth().testTag("waitlistCapacityInput"),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Done),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("waitlistCapacityInput"),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done
+                            ),
                             keyboardActions = KeyboardActions(
                                 onDone = { keyboardController?.hide() }
                             ),
-                            singleLine = true
+                            singleLine = true,
+                            enabled = numWinnersReady
                         )
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // Deadline date
+                        // ---------------- Entry deadline ----------------
                         Text(
                             "ENTRY DEADLINE",
                             fontSize = 24.sp,
@@ -268,9 +373,8 @@ fun UpdateLotteryScreen(
                         val datePickerState = rememberDatePickerState(
                             initialDisplayMode = DisplayMode.Input,
                             selectableDates = object : SelectableDates {
-                                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                                    return utcTimeMillis > System.currentTimeMillis()
-                                }
+                                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                                    isValidDeadline(utcTimeMillis)
                             }
                         )
 
@@ -286,28 +390,102 @@ fun UpdateLotteryScreen(
                             },
                             showModeToggle = true,
                             modifier = Modifier.fillMaxWidth(),
-                            focusRequester = null
+                            focusRequester = null,
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        // Read the current selection during composition so the
+                        // button re-evaluates whenever the selection changes.
+                        val pickedDeadline = datePickerState.selectedDateMillis
                         Button(
                             onClick = {
-                                val newDate = datePickerState.selectedDateMillis ?: 0L
-                                if (newDate > 0L) {
-                                    deadline = newDate
+                                if (pickedDeadline != null && isValidDeadline(pickedDeadline)) {
+                                    deadline = pickedDeadline
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(StarsColors.Accent1, StarsColors.OnAccent),
+                            colors = ButtonDefaults.buttonColors(
+                                StarsColors.Accent1,
+                                StarsColors.OnAccent
+                            ),
                             shape = buttonShape,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            enabled = waitlistCapacityReady &&
+                                    pickedDeadline != null &&
+                                    isValidDeadline(pickedDeadline)
                         ) {
                             Text("Set deadline date", fontSize = 18.sp)
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // Campsites to include
+                        // ---------------- Booking deadline ----------------
+                        Text(
+                            "BOOKING DEADLINE",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StarsColors.OnSurface
+                        )
+                        Text(
+                            "Booking Deadline: ${if (bookingDeadline > 0) formatter.format(Date(bookingDeadline)) else "Not set"}",
+                            color = StarsColors.OnSurface,
+                            fontWeight = FontWeight.Medium
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val datePickerStateBooking = rememberDatePickerState(
+                            initialDisplayMode = DisplayMode.Input,
+                            selectableDates = object : SelectableDates {
+                                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                                    isValidBookingDeadline(utcTimeMillis)
+                            }
+                        )
+
+                        DatePicker(
+                            state = datePickerStateBooking,
+                            title = {
+                                Text(
+                                    text = "Select booking deadline date",
+                                    modifier = Modifier.padding(12.dp),
+                                    color = StarsColors.OnSurface,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            showModeToggle = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            focusRequester = null
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val pickedBooking = datePickerStateBooking.selectedDateMillis
+                        Button(
+                            onClick = {
+                                if (pickedBooking != null && isValidBookingDeadline(pickedBooking)) {
+                                    bookingDeadline = pickedBooking
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                StarsColors.Accent1,
+                                StarsColors.OnAccent
+                            ),
+                            shape = buttonShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            enabled = deadlineReady &&
+                                    pickedBooking != null &&
+                                    isValidBookingDeadline(pickedBooking)
+                        ) {
+                            Text("Set booking deadline date", fontSize = 18.sp)
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // ---------------- Campsites ----------------
                         Text(
                             "CAMPSITES TO INCLUDE",
                             fontSize = 24.sp,
@@ -316,7 +494,9 @@ fun UpdateLotteryScreen(
                         )
 
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             userCampsites.forEach { item ->
@@ -344,9 +524,11 @@ fun UpdateLotteryScreen(
                                             }
                                         },
                                         colors = CheckboxDefaults.colors(
-                                            checkedColor = StarsColors.Accent1, checkmarkColor = StarsColors.OnAccent,
+                                            checkedColor = StarsColors.Accent1,
+                                            checkmarkColor = StarsColors.OnAccent,
                                             uncheckedColor = StarsColors.OnSurface
-                                        )
+                                        ),
+                                        enabled = bookingDeadlineReady
                                     )
                                 }
                             }
@@ -354,7 +536,7 @@ fun UpdateLotteryScreen(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // Reservation dates
+                        // ---------------- Reservation dates ----------------
                         Text(
                             "RESERVATION DATES",
                             fontSize = 24.sp,
@@ -376,20 +558,8 @@ fun UpdateLotteryScreen(
                         val dateRangePickerState = rememberDateRangePickerState(
                             initialDisplayMode = DisplayMode.Input,
                             selectableDates = object : SelectableDates {
-                                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                                    if (utcTimeMillis <= System.currentTimeMillis()) return false
-                                    if (deadline > 0L && utcTimeMillis >= deadline) return false
-                                    for (campsite in userCampsites) {
-                                        if (campsite.id in campsiteIDs) {
-                                            for (timeBlock in campsite.availabilitySchedule) {
-                                                if (utcTimeMillis > timeBlock.end || utcTimeMillis < timeBlock.start) {
-                                                    return false
-                                                }
-                                            }
-                                        }
-                                    }
-                                    return true
-                                }
+                                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                                    isValidReservationDay(utcTimeMillis)
                             }
                         )
 
@@ -404,36 +574,53 @@ fun UpdateLotteryScreen(
                                 )
                             },
                             showModeToggle = true,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp),
-                            focusRequester = null
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 450.dp),
+                            focusRequester = null,
+                            headline = null
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        val pickedStart = dateRangePickerState.selectedStartDateMillis
+                        val pickedEnd = dateRangePickerState.selectedEndDateMillis
                         Button(
                             onClick = {
-                                val newStart = dateRangePickerState.selectedStartDateMillis ?: 0L
-                                val newEnd = dateRangePickerState.selectedEndDateMillis ?: 0L
-                                if (newStart > 0L && newEnd > 0L) {
-                                    timePeriod = EpochRange(newStart, newEnd)
+                                if (pickedStart != null && pickedEnd != null &&
+                                    isValidReservationRange(pickedStart, pickedEnd)
+                                ) {
+                                    timePeriod = EpochRange(pickedStart, pickedEnd)
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(StarsColors.Accent1, StarsColors.OnAccent),
+                            colors = ButtonDefaults.buttonColors(
+                                StarsColors.Accent1,
+                                StarsColors.OnAccent
+                            ),
                             shape = buttonShape,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            enabled = campsiteIDsReady &&
+                                    pickedStart != null && pickedEnd != null &&
+                                    isValidReservationRange(pickedStart, pickedEnd)
                         ) {
                             Text("Set reservation dates", fontSize = 18.sp)
                         }
 
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        // Submission
+                        // ---------------- Submission ----------------
                         Button(
                             onClick = {
                                 lotteryRepo.addOrUpdate(
                                     Lottery(
                                         id = lotteryId,
-                                        ownerIDs = if (ownerIDs.isEmpty()) { listOf(currentUser.id) } else { ownerIDs},
+                                        ownerIDs = if (ownerIDs.isEmpty()) {
+                                            listOf(currentUser.id)
+                                        } else {
+                                            ownerIDs
+                                        },
                                         campsiteIDs = campsiteIDs,
                                         timePeriod = timePeriod,
                                         deadline = deadline,
@@ -441,18 +628,24 @@ fun UpdateLotteryScreen(
                                         entrantIDs = entrantIDs,
                                         waitlistCapacity = waitlistCapacity,
                                         pendingWinnerIDs = pendingWinnerIDs,
-                                        confirmedIDs = confirmedIDs
+                                        confirmedIDs = confirmedIDs,
+                                        bookingDeadline = bookingDeadline
                                     )
                                 )
                                 Log.d("Lottery Update Submission", "Lottery $lotteryId Uploaded")
                                 navController.popBackStack()
                             },
-                            colors = ButtonDefaults.buttonColors(StarsColors.Accent1, StarsColors.OnAccent),
+                            colors = ButtonDefaults.buttonColors(
+                                StarsColors.Accent1,
+                                StarsColors.OnAccent
+                            ),
                             shape = buttonShape,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .size(height = 50.dp, width = 300.dp)
-                                .testTag("submitLottery")
+                                .testTag("submitLottery"),
+                            // timePeriodReady already implies every earlier step is ready
+                            enabled = timePeriodReady
                         ) {
                             Text("Submit", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         }
