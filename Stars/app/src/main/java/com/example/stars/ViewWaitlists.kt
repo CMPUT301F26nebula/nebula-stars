@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -327,7 +328,8 @@ fun WaitlistRow(navController: NavController,
         onClick = {navController.navigate("waitlist details/${lottery.id}")}){
 
         Column(modifier = Modifier,
-            verticalArrangement = Arrangement.SpaceBetween) {
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
 
             // the box that shows the countdown to closure
             Box(modifier = Modifier.fillMaxWidth().background(StarsColors.Accent3),
@@ -419,7 +421,7 @@ fun WaitlistRow(navController: NavController,
             // show owner buttons if owner in the lottery
             else if (currentUser.id in lottery.ownerIDs){
 
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 0.dp)) {
 
                     if (timeTill != "Closed") {
 
@@ -427,7 +429,7 @@ fun WaitlistRow(navController: NavController,
                             onClick = {
                                 navController.navigate("edit lottery ${lottery.id}")
                             },
-                            modifier = Modifier.fillMaxWidth().weight(0.45f),
+                            modifier = Modifier.fillMaxWidth().weight(1f),
                             colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
                             shape = RoundedCornerShape(5.dp)
                         ) {
@@ -447,14 +449,14 @@ fun WaitlistRow(navController: NavController,
                             )
                         }
 
-                        Spacer(modifier = Modifier.weight(0.1f))
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
 
 
                     Button(
                         onClick = { navController.navigate("entrants/${lottery.id}") },
-                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                         colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                         shape = RoundedCornerShape(5.dp)
                     ) {
@@ -753,16 +755,16 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
                     // show owner buttons
                     if (currentUser.id in lottery!!.ownerIDs) {
 
-                        Column (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        Column (modifier = Modifier.fillMaxWidth()) {
 
                             // edit if not closed
                             if (timeTill != "Closed") {
-                                Row (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                Row (modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
                                     Button(
                                         onClick = {
                                             navController.navigate("edit lottery ${lottery!!.id}")
                                         },
-                                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
                                         colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
                                         shape = RoundedCornerShape(5.dp)
                                     ) {
@@ -782,13 +784,13 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
                                         )
                                     }
 
-                                    Spacer(modifier = Modifier.weight(0.1f))
+                                    Spacer(modifier = Modifier.width(8.dp))
 
                                     Button(
                                         onClick = {
                                             navController.navigate("invite owner/${Uri.encode(lottery!!.id)}")
                                         },
-                                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
                                         colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
                                         shape = RoundedCornerShape(5.dp)
                                     ) {
@@ -810,11 +812,11 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
                                 }
                             }
 
-                            Row (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                            Row (modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                                 // always view entrants
                                 Button(
                                     onClick = { navController.navigate("entrants/${lottery!!.id}") },
-                                    modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
                                     colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                                     shape = RoundedCornerShape(5.dp)
                                 ) {
@@ -833,48 +835,6 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
                                     )
                                 }
 
-                                Spacer(modifier = Modifier.weight(0.1f))
-
-                                Button(
-                                    onClick = {
-                                        lottery?.let {
-                                            lotteryRepository.redrawLottery(it.id)
-
-                                            // Closes the lottery
-                                            lotteryRepository.addOrUpdate(
-                                                Lottery(
-                                                    id = it.id,
-                                                    ownerIDs = it.ownerIDs,
-                                                    campsiteIDs = it.campsiteIDs,
-                                                    timePeriod = it.timePeriod,
-                                                    deadline = System.currentTimeMillis(),
-                                                    numWinners = it.numWinners,
-                                                    entrantIDs = it.entrantIDs,
-                                                    waitlistCapacity = it.waitlistCapacity,
-                                                    pendingWinnerIDs = it.pendingWinnerIDs,
-                                                    confirmedIDs = it.confirmedIDs
-                                                )
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().weight(0.45f),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
-                                    shape = RoundedCornerShape(5.dp)
-                                ) {
-                                    Text(
-                                        "Force Draw Winners",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = StarsColors.OnAccent,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        autoSize = TextAutoSize.StepBased(
-                                            minFontSize = 1.sp,
-                                            maxFontSize = 24.sp,
-                                            stepSize = 1.sp
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
                             }
                         }
 
@@ -971,7 +931,7 @@ fun SendLotteryNotification(lottery: Lottery, currentUser: UserProfile, notifica
 
         Button(
             onClick = { showNotification = !showNotification },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = padd),
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = padd),
             colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
             shape = RoundedCornerShape(5.dp)
         ) {
@@ -1002,7 +962,7 @@ fun SendLotteryNotification(lottery: Lottery, currentUser: UserProfile, notifica
                     bottomStart = 10.dp,
                     bottomEnd = 30.dp
                 ),
-                modifier = Modifier.fillMaxWidth().testTag("sendNotification").padding(12.dp),
+                modifier = Modifier.fillMaxWidth().testTag("sendNotification").padding(horizontal = 12.dp, vertical = 4.dp),
                 // A message, so a normal text keyboard that capitalizes each sentence
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,

@@ -300,7 +300,8 @@ fun UpdateLotteryScreen(
     ) {
         // Header
         ScreenHeader(
-            navController = navController
+            navController = navController,
+            title = "EDIT LOTTERY"
         )
 
         // Show a loading circle until the lottery and the user's campsites have loaded
