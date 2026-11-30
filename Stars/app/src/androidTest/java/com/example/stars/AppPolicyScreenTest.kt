@@ -34,6 +34,10 @@ class AppPolicyScreenTest {
             val user = remember { UserProfile("Policy Test") }
             val userRepository = remember {
                 UserRepository(scope)
+
+            }
+            val notificationRepository = remember {
+                NotificationRepository(scope)
             }
 
             NavHost(
@@ -44,7 +48,8 @@ class AppPolicyScreenTest {
                     SettingsScreen(
                         navController,
                         user,
-                        userRepository
+                        userRepository,
+                        notificationRepository = notificationRepository
                     )
                 }
 
@@ -67,11 +72,11 @@ class AppPolicyScreenTest {
             .assertExists()
 
         composeTestRule
-            .onNodeWithTag("policyBackButton")
+            .onNodeWithTag("backButton")
             .assertExists()
 
         composeTestRule
-            .onNodeWithTag("policyBackButton")
+            .onNodeWithTag("backButton")
             .performClick()
 
         composeTestRule
