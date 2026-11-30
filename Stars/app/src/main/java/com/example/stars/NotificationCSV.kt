@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitOutside
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -67,11 +68,14 @@ fun NotificationCSV(
     var campsite by remember { mutableStateOf(Campsite()) }
     var campOwner by remember { mutableStateOf(UserProfile()) }
     val context = LocalContext.current
+    // false until the reservation, campsite and owner have loaded
+    var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(reservationId) {
         reservation = reservationRepository.getWithId(reservationId) ?: Reservation()
         campsite = campsiteRepository.getWithId(reservation.campsiteId)?: Campsite()
         campOwner = userRepository.getWithId(campsite.ownerId) ?: UserProfile()
+        loaded = true
     }
 
     Column(
@@ -83,7 +87,9 @@ fun NotificationCSV(
     ) {
         ScreenHeader(Modifier, navController, "Download CSV")
 
-        Box(modifier = Modifier
+        if (!loaded) {
+            LoadingCircle(Modifier.weight(1f).fillMaxWidth())
+        } else Box(modifier = Modifier
             .padding(20.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(StarsColors.Surface)) {
@@ -122,7 +128,9 @@ fun NotificationCSV(
                 )
             },
             colors = ButtonDefaults.buttonColors(containerColor = StarsColors.OnSurface, contentColor = StarsColors.OnBackground),
-            border = BorderStroke(8.dp, StarsColors.OnBackground)
+            border = BorderStroke(8.dp, StarsColors.OnBackground),
+            // nothing to download until the reservation has loaded
+            enabled = loaded
         ) {
             Text("Download", fontWeight = FontWeight.Bold, fontSize = 60.sp)
         }

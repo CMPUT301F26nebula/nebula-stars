@@ -61,7 +61,7 @@ fun ReservationDetails(
     lotteryRepository: LotteryRepository
 ) {
     // date format
-    val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+    val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
     // for confirm cancel reservation button
     var confirmLeaveDialogState by remember { mutableStateOf(false) }
     var lottery by remember { mutableStateOf(Lottery()) }
@@ -211,8 +211,8 @@ fun ReservationDetails(
                                 UUID.randomUUID().toString(),
                                 userId = reservation.entrantId,
                                 content = "Cancelled reservation for ${campsite.title} " +
-                                        "from ${android.icu.text.SimpleDateFormat.getDateInstance().format(reservation.timeRange.start)} " +
-                                        "to ${android.icu.text.SimpleDateFormat.getDateInstance().format(reservation.timeRange.end)}",
+                                        "from ${simpleDateFormat.format(Date(reservation.timeRange.start))} " +
+                                        "to ${simpleDateFormat.format(Date(reservation.timeRange.end))}",
                                 navDestination = "reservation csv/${Uri.encode(reservation.id)}",
                                 senderIds = listOf(currentUser.id),
                             )

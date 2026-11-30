@@ -32,7 +32,8 @@ fun NotificationLotteryInvite(
     currentUser: UserProfile,
     lotteryId: String,
     lotteryRepository: LotteryRepository,
-    campsiteRepository: CampsiteRepository
+    campsiteRepository: CampsiteRepository,
+    notificationRepository: NotificationRepository
 ) {
     var lottery by remember { mutableStateOf(Lottery()) }
     var confirmAccept by remember { mutableStateOf(false) }
@@ -52,7 +53,8 @@ fun NotificationLotteryInvite(
                 lotteryId,
                 currentUser,
                 campsiteRepository,
-                lotteryRepository
+                lotteryRepository,
+                notificationRepository
             )
 
             Row(

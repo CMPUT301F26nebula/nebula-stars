@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -42,6 +43,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 
 /**
@@ -63,12 +67,30 @@ fun CampsitesScreen(
     var search by remember { mutableStateOf("") }
     var campsites by remember { mutableStateOf<List<Campsite>>(emptyList())}
     var showFilter by remember { mutableStateOf(false) }
+    // false until the campsites have loaded, so the list shows a loading circle
+    // instead of "No campsites found"
+    var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         campsites = campsiteRepository.getAllCampsites()
+        loaded = true
     }
     val results = applySort(applyFilter(searchCampsites(campsites, search), filter), sort)
     val filtersOn = filter.isActive || sort.field != null
     val keyboardController = LocalSoftwareKeyboardController.current
+
+    val context = LocalContext.current
+    val errorMessage = remember { mutableStateOf<String?>(null) }
+
+    val options = remember {
+        GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+    }
+
+    val scanner = remember(context) {
+        GmsBarcodeScanning.getClient(context, options)
+    }
 
     Column(
         modifier = Modifier
@@ -103,7 +125,28 @@ fun CampsitesScreen(
         }
         Button(
             onClick = {
-                navController.navigate("scan qr code")
+                errorMessage.value = null
+
+                scanner.startScan()
+                    .addOnSuccessListener { barcode ->
+                        val campsiteId = parseCampsiteQrCode(barcode.rawValue)
+
+                        if (campsiteId != null) {
+                            navController.navigate(
+                                "campsite/${Uri.encode(campsiteId)}"
+                            )
+                        } else {
+                            errorMessage.value =
+                                "This QR code is not a valid campsite code."
+                        }
+                    }
+                    .addOnCanceledListener {
+
+                    }
+                    .addOnFailureListener {
+                        errorMessage.value =
+                            "Unable to scan QR code. Please try again."
+                    }
             },
             colors = ButtonDefaults.buttonColors(
             containerColor = StarsColors.Surface,
@@ -125,7 +168,9 @@ fun CampsitesScreen(
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (results.isEmpty()) {
+            if (!loaded) {
+                LoadingCircle()
+            } else if (results.isEmpty()) {
                 Text("No campsites found", color = StarsColors.OnBackground)
             } else {
                 // List of campsites
@@ -239,4 +284,25 @@ fun extractTags(text: String): Set<String> {
         .findAll(text)
         .map { it.groupValues[1].lowercase() }
         .toSet()
+}
+
+/**
+ * checks the scanned qr code to ensure it is a campsite qr code
+ */
+fun parseCampsiteQrCode(rawValue: String?): String? {
+    if (rawValue.isNullOrBlank()) return null
+
+    val uri = Uri.parse(rawValue)
+
+    if (uri.scheme != "stars" || uri.host != "campsite") {
+        return null
+    }
+
+    val segments = uri.pathSegments
+
+    if (segments.size != 1 || segments[0].isBlank()) {
+        return null
+    }
+
+    return segments[0]
 }

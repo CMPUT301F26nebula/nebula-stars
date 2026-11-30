@@ -178,7 +178,18 @@ abstract class AbstractRepository<T : UniqueIdentifier>(
     private fun cacheSnapshot(snapshot: DocumentSnapshot) {
         val data = snapshot.data
         if (snapshot.exists() && data != null) {
-            lastKnownState[snapshot.id] = data
+            /*
+            this part was modified by claude prompt: "fix numbers start at this new list." + "fix 8"
+            claude opus 5.5 2026-11-29
+            https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+             */
+            lastKnownState[snapshot.id] = try {
+                snapshot.toObject(dataClass)?.let { toFieldMap(it) } ?: data
+            } catch (e: RuntimeException) {
+                // Document doesn't fit the data class: fall back to the raw map (old behaviour)
+                Log.w("Repository(${collection.path})", "Couldn't decode ${snapshot.id} for cache", e)
+                data
+            }
         } else {
             lastKnownState.remove(snapshot.id)
         }
