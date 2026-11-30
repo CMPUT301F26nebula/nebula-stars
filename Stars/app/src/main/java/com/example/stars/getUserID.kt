@@ -1,3 +1,6 @@
+/*
+Handlers for user login using device ID
+ */
 package com.example.stars
 
 import android.util.Log
@@ -13,7 +16,6 @@ import kotlinx.coroutines.tasks.await
  * Then retrieves the corresponding userProfile from userRepository
  * or creates one if none were found,
  * and returns it
- * TODO: make it so that if you do not have an account you goto the edit profile page to make one
  * @param navController
  * @param context
  * @param userRepository

@@ -264,8 +264,10 @@ class SettingsMenuTests {
     @Test
     fun getOwnerStatusRemoveOwnerStatus() = runTest {
         val userRepo = UserRepository(this)
-
+        // SettingsScreen now also needs a NotificationRepository
         val notificationRepo = NotificationRepository(this)
+
+ 
 
         // set up the user
         val user = UserProfile("Unit Test", "Unit Test", "Unit@test.test", phone = "1111111111",
@@ -287,7 +289,7 @@ class SettingsMenuTests {
                     navigatorProvider.addNavigator(ComposeNavigator())
                 }
             }
-            NavHost(navController, startDestination = "new profile") {
+                       NavHost(navController, startDestination = "new profile") {
                 composable("new profile") {
                     SettingsScreen(navController, user, userRepo, notificationRepo)
                 }

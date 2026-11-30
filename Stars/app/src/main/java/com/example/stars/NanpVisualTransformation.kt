@@ -1,3 +1,6 @@
+/*
+Contains a generic phone number formatter
+ */
 package com.example.stars
 
 import androidx.compose.ui.text.AnnotatedString

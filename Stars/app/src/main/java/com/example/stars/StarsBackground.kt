@@ -19,6 +19,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.tooling.preview.Preview
 
+/**
+ * Default background page for all screens, with [content] overlaid
+ */
 @Composable
 fun StarsBackground(
     modifier: Modifier = Modifier,

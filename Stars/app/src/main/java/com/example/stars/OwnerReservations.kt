@@ -33,7 +33,7 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.runBlocking
 
 /**
- * For the owner to see a calendar of reservations. Mostly a copy of ReservationCalendar
+ * For the owner to see a calendar of reservations. Mostly a copy of ReservationCalendar for a higher permission level
  */
 @Composable
 fun OwnerReservationsCalendar(navController: NavController,
@@ -41,7 +41,8 @@ fun OwnerReservationsCalendar(navController: NavController,
                               reservationRepository: ReservationRepository,
                               campsiteRepository: CampsiteRepository,
                               userRepository: UserRepository,
-                              notificationRepository: NotificationRepository) {
+                              notificationRepository: NotificationRepository,
+                              lotteryRepository: LotteryRepository) {
 
     var userReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
     var calendarReady by remember { mutableStateOf(false) }
@@ -116,7 +117,8 @@ fun OwnerReservationsCalendar(navController: NavController,
                 "User Booked: ${runBlocking { userRepository.getWithId(user)?.name} }"
             },
             action = "Delete Reservation",
-            notificationRepository = notificationRepository
+            notificationRepository = notificationRepository,
+            lotteryRepository = lotteryRepository
         )
     }
 
@@ -155,7 +157,8 @@ fun OwnerReservationsCalendar(navController: NavController,
 fun OwnerReservationsList(navController: NavController,reservationRepository: ReservationRepository,
                           campsiteRepository: CampsiteRepository, currentUser: UserProfile,
                           userRepository: UserRepository,
-                          notificationRepository: NotificationRepository){
+                          notificationRepository: NotificationRepository,
+                          lotteryRepository: LotteryRepository){
 
     var userReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
     var selectedReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
@@ -228,25 +231,14 @@ fun OwnerReservationsList(navController: NavController,reservationRepository: Re
                 "User Booked: ${runBlocking { userRepository.getWithId(user)?.name} }"
             },
             action = "Delete Reservation",
-            notificationRepository = notificationRepository
+            notificationRepository = notificationRepository,
+            lotteryRepository = lotteryRepository
         )
     }
 
     // set the filter when the user hits a button
     when(filter){
         "" -> {selectedReservations = userReservations}
-
-        "Invited" -> {
-            val tempSelectedList = ArrayList<Reservation>()
-
-            for (reservation in userReservations){
-                if (reservation.status == ReservationStatus.INVITED){
-                    tempSelectedList.add(reservation)
-                }
-            }
-
-            selectedReservations = tempSelectedList
-        }
 
         "Cancelled" -> {
             val tempSelectedList = ArrayList<Reservation>()
@@ -371,25 +363,6 @@ fun OwnerReservationsList(navController: NavController,reservationRepository: Re
 
                                     onClick = {
                                         filter = "Invited"
-                                        expanded = false
-                                    }
-                                )
-
-                                DropdownMenuItem(text = {
-                                    Text(text = "Declined",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        autoSize = TextAutoSize.StepBased(
-                                            minFontSize = 1.sp,
-                                            maxFontSize = 14.sp,
-                                            stepSize = 1.sp
-                                        ),
-                                    )
-                                },
-
-                                    onClick = {
-                                        filter = "Declined"
                                         expanded = false
                                     }
                                 )

@@ -3,8 +3,10 @@ Screen to add a new campsite, or update the details for an existing one
  */
 package com.example.stars
 
+import android.R
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -64,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.UUID
 
@@ -103,8 +105,19 @@ fun UpdateCampsiteScreen(
     currentUser: UserProfile,
     campsiteRepo: CampsiteRepository,
     imageRepo: ImageRepository,
-    campsiteId: String = UUID.randomUUID().toString()
+    campsiteIdArg: String = ""
 ) {
+    /*
+    function created from claude prompt: "can you add a loading circle to all pages for before they are loaded."
+    claude opus 5.5 2026-11-29
+    https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+     */
+    // A new campsite gets ONE random id for the life of the screen. (As a default parameter the
+    // UUID was regenerated on every recomposition, so the id changed with each keystroke and
+    // the campsite was re-fetched every time.)
+    val campsiteId = remember(campsiteIdArg) {
+        campsiteIdArg.ifEmpty { UUID.randomUUID().toString() }
+    }
     // Variables to store working copy of the campsite
     var title by remember { mutableStateOf("") }
     var price by remember { mutableDoubleStateOf(0.0) }
@@ -112,16 +125,42 @@ fun UpdateCampsiteScreen(
     var description by remember { mutableStateOf("") }
     var rules by remember { mutableStateOf("") }
     val imageIds = remember { mutableStateListOf<String>() }
+    // The images the campsite had when this screen loaded, so Submit can send only what the
+    // owner added or removed instead of overwriting the whole list
+    val originalImageIds = remember { mutableStateListOf<String>() }
     val reservations = remember { mutableStateListOf<String>() }
     val availabilitySchedule = remember { mutableStateListOf<EpochRange>() }
-    var location by remember { mutableStateOf(LocationCoordinates(0.0, 0.0)) }
     var latInput by remember { mutableStateOf("") }
     var lngInput by remember { mutableStateOf("") }
 
-    // Not editable on this screen, but kept so saving doesn't erase the campsite's ratings
+    /*
+    location derived from the text fields (null until both are valid) written by claude prompt:
+    list of problems and solutions + "Please verify each item against my code, then help me apply what's missing."
+    claude opus 5.5 2026-11-29
+    https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+     */
+    // The text fields are the source of truth, so (0, 0) no longer means "unset" and the
+    // saved location can never disagree with what the boxes show.
+    val parsedLat = latInput.toDoubleOrNull()?.takeIf { isValidLatitude(it) }
+    val parsedLng = lngInput.toDoubleOrNull()?.takeIf { isValidLongitude(it) }
+    var location: LocationCoordinates? =
+        if (parsedLat != null && parsedLng != null) LocationCoordinates(parsedLat, parsedLng) else null
+
+    // Not editable on this screen. Only used when creating a new campsite; edits never send
+    // them (see CampsiteRepository.saveOwnerEdits), so ratings made meanwhile are kept
     var ratingTotal by remember { mutableDoubleStateOf(0.0) }
     var ratingCount by remember { mutableIntStateOf(0) }
     var campsiteExists by remember(campsiteId) { mutableStateOf(false) }
+
+    //boolean flags for submit button.
+    var titleReady by remember { mutableStateOf(false) }
+    var descriptionReady by remember { mutableStateOf(false) }
+    var priceReady by remember { mutableStateOf(false) }
+    var capacityReady by remember { mutableStateOf(false) }
+    var rulesReady by remember { mutableStateOf(false) }
+    var availabilityReady by remember { mutableStateOf(false) }
+    var locationReady by remember { mutableStateOf(false) }
+
 
     // Shapes matching theme
     val fieldShape = RoundedCornerShape(
@@ -139,8 +178,12 @@ fun UpdateCampsiteScreen(
     )
 
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
 
     // If a campsite exists, get its info and fill in
+    // false until we know whether this is an existing campsite (and its values are filled in),
+    // so the form doesn't appear empty and then jump
+    var campsiteLoaded by remember(campsiteId) { mutableStateOf(false) }
     LaunchedEffect(campsiteId) {
         val oldCampsite = campsiteRepo.getWithId(campsiteId)
         if (oldCampsite != null) {
@@ -151,16 +194,18 @@ fun UpdateCampsiteScreen(
             rules = oldCampsite.rules
             imageIds.clear()
             imageIds.addAll(oldCampsite.imageIds)
+            originalImageIds.clear()
+            originalImageIds.addAll(oldCampsite.imageIds)
             reservations.clear()
             reservations.addAll(oldCampsite.reservationIds)
             availabilitySchedule.clear()
             availabilitySchedule.addAll(oldCampsite.availabilitySchedule)
-            location = oldCampsite.location
             latInput = formatCoordinateText(oldCampsite.location.latitude)
             lngInput = formatCoordinateText(oldCampsite.location.longitude)
             ratingTotal = oldCampsite.ratingTotal
             ratingCount = oldCampsite.ratingCount
         }
+        campsiteLoaded = true
     }
 
     // Display QR code only for an existing, saved campsite
@@ -182,8 +227,15 @@ fun UpdateCampsiteScreen(
         ) {
             // Header
             ScreenHeader(
-                navController = navController
+                navController = navController,
+                title = "EDIT CAMPSITE"
             )
+
+            // Show a loading circle until the campsite has loaded
+            if (!campsiteLoaded) {
+                LoadingCircle()
+                return@Column
+            }
 
             Column(
                 modifier = Modifier
@@ -388,7 +440,9 @@ fun UpdateCampsiteScreen(
                             editor = true,
                             onDelete = { id ->
                                 imageIds.remove(id)
-                                imageRepo.deleteImage(id)
+                                if (id !in originalImageIds) {
+                                    imageRepo.deleteImage(id)
+                                }
                             }
                         )
 
@@ -417,7 +471,7 @@ fun UpdateCampsiteScreen(
                             color = StarsColors.OnSurface
                         )
 
-                        val formatter = SimpleDateFormat(
+                        val formatter = pickerDateFormat(
                             "MMM dd, yyyy",
                             LocalLocale.current.platformLocale
                         )
@@ -445,11 +499,13 @@ fun UpdateCampsiteScreen(
                                         modifier = Modifier.width(IntrinsicSize.Min),
                                         onClick = {
                                             availabilitySchedule.remove(dateRange)
-                                        }
+                                        },
+                                        shape = RoundedCornerShape(5.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Accent2)
                                     ) {
                                         Text(
                                             text = "X",
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
                                         )
                                     }
                                 }
@@ -562,7 +618,11 @@ fun UpdateCampsiteScreen(
                                                 )
                                             },
                                             showModeToggle = true,
-                                            modifier = Modifier.fillMaxSize(),
+                                            // Scaled down to fit the dialog so the Saturday column isn't clipped
+                                            // (claude opus 5.5 2026-11-29, prompt: "the updatecampsiteScreena
+                                            // availability date picker has the saturday numbers half cut off.",
+                                            // https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i)
+                                            modifier = Modifier.scaleToFitWidth(360.dp),
                                             focusRequester = null
                                         )
                                     }
@@ -596,16 +656,11 @@ fun UpdateCampsiteScreen(
                         OutlinedTextField(
                             value = latInput,
                             onValueChange = { newValue ->
-                                latInput = newValue
-                                if (newValue.isEmpty()) {
-                                    location = LocationCoordinates(0.0, location.longitude)
-                                } else {
-                                    val parsed = newValue.toDoubleOrNull()
-                                    if (parsed != null && isValidLatitude(parsed)) {
-                                        location = LocationCoordinates(parsed, location.longitude)
-                                    }
+                                if (newValue.all { it.isDigit() || it == '.' || it == '-' }) {
+                                    latInput = newValue
                                 }
                             },
+                            isError = latInput.isNotEmpty() && parsedLat == null,
                             colors = OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = StarsColors.OnSurface,
                                 focusedContainerColor = StarsColors.OnSurface,
@@ -637,16 +692,11 @@ fun UpdateCampsiteScreen(
                         OutlinedTextField(
                             value = lngInput,
                             onValueChange = { newValue ->
-                                lngInput = newValue
-                                if (newValue.isEmpty()) {
-                                    location = LocationCoordinates(location.latitude, 0.0)
-                                } else {
-                                    val parsed = newValue.toDoubleOrNull()
-                                    if (parsed != null && isValidLongitude(parsed)) {
-                                        location = LocationCoordinates(location.latitude, parsed)
-                                    }
+                                if (newValue.all { it.isDigit() || it == '.' || it == '-' }) {
+                                    lngInput = newValue
                                 }
                             },
+                            isError = lngInput.isNotEmpty() && parsedLng == null,
                             colors = OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = StarsColors.OnSurface,
                                 focusedContainerColor = StarsColors.OnSurface,
@@ -670,12 +720,17 @@ fun UpdateCampsiteScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         OpenStreetLocationPicker(
-                            initialLatitude = if (location.latitude != 0.0) location.latitude else DEFAULT_CAMPSITE_LATITUDE,
-                            initialLongitude = if (location.longitude != 0.0) location.longitude else DEFAULT_CAMPSITE_LONGITUDE,
+                            /*
+                            claude prompt: "lines 684 and 685 have errors"
+                            claude opus 5.5 2026-11-29
+                            https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+                             */
+                            initialLatitude = location?.latitude ?: DEFAULT_CAMPSITE_LATITUDE,
+                            initialLongitude = location?.longitude ?: DEFAULT_CAMPSITE_LONGITUDE,
                             onLocationConfirmed = { result ->
-                                location = result
-                                latInput = formatCoordinateText(result.latitude)
-                                lngInput = formatCoordinateText(result.longitude)
+                                // location is derived from these, so setting the text is enough
+                                latInput = result.latitude.toString()
+                                lngInput = result.longitude.toString()
                             }
                         )
 
@@ -686,7 +741,9 @@ fun UpdateCampsiteScreen(
                                 onClick = {
                                     navController.navigate("qr code/$campsiteId")
                                 },
-                                modifier = Modifier.testTag("viewQRCodeButton")
+                                modifier = Modifier.testTag("viewQRCodeButton").fillMaxWidth().height(48.dp),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent3, StarsColors.OnAccent),
+                                shape = buttonShape,
                             ) {
                                 Text("View QR Code")
                             }
@@ -695,10 +752,19 @@ fun UpdateCampsiteScreen(
                         Spacer(modifier = Modifier.height(24.dp))
 
                         // Submission Button
+                        /*
+                        function created from claude prompt: "fix numbers start at this new list." + "explain 7" + "fix both sides with 4"
+                        claude opus 5.5 2026-11-29
+                        https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+                         */
                         Button(
                             onClick = {
                                 scope.launch {
-                                    campsiteRepo.addOrUpdate(
+                                    val savedLocation = location ?: return@launch
+                                    val removedImages = originalImageIds.filter { it !in imageIds }
+                                    // Only the owner's changes are written for an existing campsite;
+                                    // ratings, reservations and images changed by others are kept
+                                    val saved = try { campsiteRepo.saveOwnerEdits(
                                         Campsite(
                                             id = campsiteId,
                                             title = title,
@@ -710,13 +776,33 @@ fun UpdateCampsiteScreen(
                                             imageIds = imageIds.toList(),
                                             reservationIds = reservations.toList(),
                                             availabilitySchedule = availabilitySchedule.toList(),
-                                            location = location,
+                                            location = savedLocation,
                                             ratingTotal = ratingTotal,
                                             ratingCount = ratingCount
-                                        )
+                                        ),
+                                        addedImages = imageIds.filter { it !in originalImageIds },
+                                        removedImages = removedImages
                                     )
-                                    Log.d("Campsite Update Submission", "Campsite Uploaded")
-                                    navController.popBackStack()
+                                        true
+                                    } catch (e: Exception) {
+                                        Log.e("Campsite Update Submission", "Save failed", e)
+                                        false
+                                    }
+                                    if (saved) {
+                                        // The campsite no longer lists these, so their files can go now
+                                        for (id in removedImages) {
+                                            imageRepo.deleteImage(id)
+                                        }
+                                        Log.d("Campsite Update Submission", "Campsite Uploaded")
+                                        navController.popBackStack()
+                                    } else {
+                                        // Stay on the screen so the owner can try again
+                                        Toast.makeText(
+                                            context,
+                                            "Couldn't save the campsite, please try again",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(StarsColors.Accent1, StarsColors.OnAccent),
@@ -724,7 +810,9 @@ fun UpdateCampsiteScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .size(height = 50.dp, width = 300.dp)
-                                .testTag("submitCampsite")
+                                .testTag("submitCampsite"),
+                            enabled = title.isNotEmpty() && description.isNotEmpty() && capacity >= 1 && rules.isNotEmpty() &&
+                            availabilitySchedule.isNotEmpty() && location != null
                         ) {
                             Text("Submit", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         }

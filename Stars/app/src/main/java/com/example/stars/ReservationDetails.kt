@@ -35,15 +35,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.UUID
 
 /**
  * Detailed view of a reservation, clicking on the campsite brings you there and same with the
  * owner/user.
- * Has onClickOtherPerson, otherPersonText, onDelete, and action so that it can be used for both
- * owner and user views.
+ * @param onClickOtherPerson
+ * @param otherPersonText
+ * @param onDelete
+ * @param action
+ * can be used for both owner and user views. The above parameters are empty in user view
  */
 @Composable
 fun ReservationDetails(
@@ -57,12 +59,18 @@ fun ReservationDetails(
     otherPersonText: (String, String) -> String,
     onDelete: () -> Unit,
     action: String,
-    notificationRepository: NotificationRepository
+    notificationRepository: NotificationRepository,
+    lotteryRepository: LotteryRepository
 ) {
     // date format
-    val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+    val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
     // for confirm cancel reservation button
     var confirmLeaveDialogState by remember { mutableStateOf(false) }
+    var lottery by remember { mutableStateOf(Lottery()) }
+
+    LaunchedEffect(reservation) {
+        lottery = lotteryRepository.getWithId(reservation.lotteryId) ?: Lottery()
+    }
 
     Column(
         modifier = modifier,
@@ -205,12 +213,30 @@ fun ReservationDetails(
                                 UUID.randomUUID().toString(),
                                 userId = reservation.entrantId,
                                 content = "Cancelled reservation for ${campsite.title} " +
-                                        "from ${android.icu.text.SimpleDateFormat.getDateInstance().format(reservation.timeRange.start)} " +
-                                        "to ${android.icu.text.SimpleDateFormat.getDateInstance().format(reservation.timeRange.end)}",
+                                        "from ${simpleDateFormat.format(Date(reservation.timeRange.start))} " +
+                                        "to ${simpleDateFormat.format(Date(reservation.timeRange.end))}",
                                 navDestination = "reservation csv/${Uri.encode(reservation.id)}",
                                 senderIds = listOf(currentUser.id),
                             )
                         )
+
+                        lotteryRepository.addOrUpdate(
+                            Lottery(
+                                id = lottery.id,
+                                ownerIDs = lottery.ownerIDs,
+                                campsiteIDs = lottery.campsiteIDs,
+                                timePeriod = lottery.timePeriod,
+                                deadline = lottery.deadline,
+                                numWinners = lottery.numWinners,
+                                entrantIDs = lottery.entrantIDs.filter { it != reservation.entrantId },
+                                waitlistCapacity = lottery.waitlistCapacity,
+                                pendingWinnerIDs = lottery.pendingWinnerIDs,
+                                confirmedIDs = lottery.confirmedIDs.filter { it != reservation.entrantId }
+                            )
+                        )
+
+                        notificationRepository.redrawLottery(reservation.lotteryId)
+
                         confirmLeaveDialogState = false
                         onDelete()
                     },
@@ -223,7 +249,7 @@ fun ReservationDetails(
 }
 
 /**
- * Modal dialogue showing the details of a reservation
+ * Modal dialogue showing the details of a [reservation]
  */
 @Composable
 fun ReservationDetailsModal(navController: NavController,
@@ -233,7 +259,8 @@ fun ReservationDetailsModal(navController: NavController,
                             onClickOtherPerson: (String, String) -> Unit,
                             otherPersonText: (String, String) -> String,
                             action: String,
-                            notificationRepository: NotificationRepository
+                            notificationRepository: NotificationRepository,
+                            lotteryRepository: LotteryRepository
 ) {
     var campsite: Campsite? by remember { mutableStateOf(null) }
     var campOwner: UserProfile? by remember { mutableStateOf(null) }
@@ -266,7 +293,8 @@ fun ReservationDetailsModal(navController: NavController,
                     otherPersonText = otherPersonText,
                     onDelete = {onClose()},
                     action = action,
-                    notificationRepository = notificationRepository
+                    notificationRepository = notificationRepository,
+                    lotteryRepository = lotteryRepository
                 )
             }
         }

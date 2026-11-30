@@ -1,3 +1,4 @@
+// DEPRECATED, do not use this file
 package com.example.stars
 
 import android.icu.text.SimpleDateFormat

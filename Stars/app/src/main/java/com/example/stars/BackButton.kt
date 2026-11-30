@@ -1,3 +1,6 @@
+/*
+Contains a generic back button composable
+ */
 package com.example.stars
 
 import androidx.compose.foundation.layout.size

@@ -1,10 +1,10 @@
+/*
+Provides composables for the admin notification log screen
+ */
 package com.example.stars
 
 import android.net.Uri
 import android.util.Log
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,10 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import java.text.SimpleDateFormat
-import kotlin.collections.plus
 
 /**
  * A screen that only admins have access to from (currently) the home screen.
@@ -45,8 +43,11 @@ import kotlin.collections.plus
 fun AdminViewNotifications(navController: NavController, notificationRepository: NotificationRepository, userRepository: UserRepository) {
     // Start by getting the list of notifications
     val notifications = remember { mutableStateListOf<Notification>() }
+    // false until loaded, so the screen shows a loading circle
+    var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         notifications.addAll(notificationRepository.getGlobalNotifications().sortedByDescending { it.timestamp })
+        loaded = true
     }
 
     // column to hold things and make background purple
@@ -54,8 +55,12 @@ fun AdminViewNotifications(navController: NavController, notificationRepository:
         // Header
         ScreenHeader(
             navController = navController,
-            title = "Notification Log"
+            title = "NOTIFICATIONS LOG"
         )
+
+        if (!loaded) {
+            LoadingCircle()
+        }
 
         // column for each individual user card
         LazyColumn(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -120,36 +125,38 @@ fun AdminNotificationRow(navController: NavController, notification: Notificatio
                 )
                 */
 
-            //Senders
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                Text(
-                    text = "From: ",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
+            if (notification.senderIds.isNotEmpty()) {
+                //Senders
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                    Text(
+                        text = "From: ",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
 
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start
-                ) {
-                    itemsIndexed(senders) { index, sender ->
-                        NameTag(
-                            name = sender,
-                            id = notification.senderIds[index],
-                            style = MaterialTheme.typography.bodyLarge.copy(
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        itemsIndexed(senders) { index, sender ->
+                            NameTag(
+                                name = sender,
+                                id = notification.senderIds[index],
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.Medium
+                                )
+                            )
+
+                            Text(
+                                text = if (index != senders.size - 1) {
+                                    ", "
+                                } else {
+                                    ""
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
-                        )
-
-                        Text(
-                            text = if (index != senders.size - 1) {
-                                ", "
-                            } else {
-                                ""
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
+                        }
                     }
                 }
             }

@@ -1,7 +1,8 @@
+/*
+Composables making up the app settings screen
+ */
 package com.example.stars
 
-import android.icu.text.SimpleDateFormat
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,13 +10,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,23 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import okhttp3.internal.notify
 import java.util.UUID
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import kotlin.math.roundToInt
 
 /**
- * Screen you can get to from the home page, shows all your settings options as well as register as
- * owner and become admin.
- * TODO: make it so that admins are notified on admin request to approve new admins
- * TODO: any other settings we need
+ * Screen [currentUser] can get to from the home page, shows all settings options
+ * as well as register as owner and become admin, and saves them in [userRepository]
  */
 @Composable
 fun SettingsScreen(navController: NavController,
@@ -120,6 +116,7 @@ fun SettingsScreen(navController: NavController,
                             showOwnerRemove = false
 
                             scope.launch {
+                                /*
                                 val users = userRepository.getAll()
 
                                 for (user in users.filter { it.permission == UserPermission.ADMIN }) {
@@ -133,8 +130,16 @@ fun SettingsScreen(navController: NavController,
                                         )
                                     )
                                 }
-
-
+                                */
+                                notificationRepository.sendNotification(
+                                    Notification(
+                                        UUID.randomUUID().toString(),
+                                        userId = "ADMINS",
+                                        content = "${currentUser.name} Requesting Admin Status",
+                                        navDestination = "user profile/${currentUser.id}",
+                                        senderIds = listOf(currentUser.id)
+                                    )
+                                )
                             }
 
 

@@ -14,51 +14,58 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.stars.Lottery
-import kotlin.time.Clock
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import kotlin.collections.ArrayList
 
 /**
@@ -68,29 +75,37 @@ import kotlin.collections.ArrayList
 fun WaitlistListScreen(navController: NavController,
                        lotteryRepository: LotteryRepository,
                        campsiteRepository: CampsiteRepository,
-                       currentUser: UserProfile){
+                       currentUser: UserProfile,
+                       notificationRepository: NotificationRepository){
 
 
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
 
-    // weather or not to show filters
+    // whether or not to show filters
     var expanded by remember { mutableStateOf(false) }
 
     // the lotteries that should be shown
-    var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var selectedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
 
-    LaunchedEffect(Unit){
+    // false until the listener's first result arrives, so the screen shows a loading circle
+    var loaded by remember { mutableStateOf(false) }
 
-        lotteryRepository.addListener { updated ->
+    // Remove the listener when the screen closes, otherwise every visit adds another one
+    DisposableEffect(Unit){
+
+        val listener = lotteryRepository.addListener { updated ->
             lotteries = updated.filterNotNull()
+            loaded = true
         }
+
+        onDispose { listener.remove() }
     }
 
     // set the filter when the user hits a button
     when(filter){
-        "" -> {selectedLottries = lotteries}
+        "" -> {selectedLotteries = lotteries}
 
         "entered" -> {
             val tempSelectedList = ArrayList<Lottery>()
@@ -101,7 +116,7 @@ fun WaitlistListScreen(navController: NavController,
                 }
             }
 
-            selectedLottries = tempSelectedList
+            selectedLotteries = tempSelectedList
         }
 
         "not entered" -> {
@@ -113,7 +128,7 @@ fun WaitlistListScreen(navController: NavController,
                 }
             }
 
-            selectedLottries = tempSelectedList
+            selectedLotteries = tempSelectedList
         }
 
     }
@@ -214,7 +229,11 @@ fun WaitlistListScreen(navController: NavController,
             }
         )
 
-        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
+        if (!loaded) {
+            LoadingCircle()
+        } else {
+            WaitlistList(navController, selectedLotteries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
+        }
     }
 
 }
@@ -228,19 +247,22 @@ fun WaitlistList(navController: NavController,
                  lotteries: List<Lottery>,
                  currentUser: UserProfile,
                  campsiteRepository: CampsiteRepository,
-                 lotteryRepository: LotteryRepository){
+                 lotteryRepository: LotteryRepository,
+                 notificationRepository: NotificationRepository){
 
     // sort by closest deadline
     val sortedLotteries = lotteries.sortedBy { lottery -> lottery.deadline }
 
-    LazyColumn(modifier = Modifier.fillMaxSize(),
+    // imePadding shrinks the list above the keyboard so an owner's Send Notification box
+    // scrolls into view instead of being hidden behind it
+    LazyColumn(modifier = Modifier.fillMaxSize().imePadding(),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally) {
 
         itemsIndexed(sortedLotteries){index, lottery ->
 
             // if the campsite dates have already past hide the lottery
-            if (lottery.timePeriod.end >= System.currentTimeMillis()) {
+            if (albertaEndOfDay(lottery.timePeriod.end) >= System.currentTimeMillis()) {
 
                 Spacer(modifier = Modifier.padding(8.dp))
                 WaitlistRow(
@@ -248,7 +270,8 @@ fun WaitlistList(navController: NavController,
                     lottery,
                     currentUser,
                     campsiteRepository,
-                    lotteryRepository
+                    lotteryRepository,
+                    notificationRepository
                 )
                 Spacer(modifier = Modifier.padding(8.dp))
             }
@@ -267,7 +290,8 @@ fun WaitlistRow(navController: NavController,
                 lottery: Lottery,
                 currentUser: UserProfile,
                 campsiteRepository: CampsiteRepository,
-                lotteryRepository: LotteryRepository){
+                lotteryRepository: LotteryRepository,
+                notificationRepository: NotificationRepository){
 
     // the names of the campsites in the lottery to list
     var campsiteNames by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -275,7 +299,14 @@ fun WaitlistRow(navController: NavController,
     // the time till the deadline
     val timeTill = formatDeadline(lottery.deadline)
 
-    val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+    val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+
+
+    val scope = rememberCoroutineScope()
+    val isFull = lottery.entrantIDs.size >= lottery.waitlistCapacity
+
+    var sendNotification by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
 
 
     LaunchedEffect(Unit) {
@@ -292,12 +323,13 @@ fun WaitlistRow(navController: NavController,
 
 
 
-    Card(modifier = Modifier.heightIn(max = 200.dp).widthIn(max = 320.dp),
+    Card(modifier = Modifier.heightIn(max = 500.dp).widthIn(max = 320.dp),
         colors = CardDefaults.cardColors(containerColor = StarsColors.Surface),
         onClick = {navController.navigate("waitlist details/${lottery.id}")}){
 
         Column(modifier = Modifier,
-            verticalArrangement = Arrangement.SpaceBetween) {
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
 
             // the box that shows the countdown to closure
             Box(modifier = Modifier.fillMaxWidth().background(StarsColors.Accent3),
@@ -358,26 +390,19 @@ fun WaitlistRow(navController: NavController,
                 if (currentUser.id !in lottery.entrantIDs) {
                     Button(
                         onClick = {
-                            //TODO: Update with better system if created
-                            val newEntrantsList = ArrayList<String>()
-                            newEntrantsList.addAll(lottery.entrantIDs)
-                            newEntrantsList.add(currentUser.id)
-                            lotteryRepository.addOrUpdate(lottery.copy(entrantIDs = newEntrantsList))
+                            scope.launch { lotteryRepository.joinLottery(lottery.id, currentUser.id) }
                         },
+                        enabled = !isFull,
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                         colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
                         shape = RoundedCornerShape(5.dp)
                     ) {
-                        Text("Join")
+                        Text(if (isFull) "Waitlist Full" else "Join")
                     }
                 } else if (currentUser.id in lottery.entrantIDs) {
                     Button(
                         onClick = {
-                            //TODO: Update with better system if created
-                            val newEntrantsList = ArrayList<String>()
-                            newEntrantsList.addAll(lottery.entrantIDs)
-                            newEntrantsList.remove(currentUser.id)
-                            lotteryRepository.addOrUpdate(lottery.copy(entrantIDs = newEntrantsList))
+                            lotteryRepository.leaveLottery(lottery.id, currentUser.id)
                         },
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                         colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
@@ -396,15 +421,15 @@ fun WaitlistRow(navController: NavController,
             // show owner buttons if owner in the lottery
             else if (currentUser.id in lottery.ownerIDs){
 
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 0.dp)) {
 
                     if (timeTill != "Closed") {
 
                         Button(
                             onClick = {
-                                navController.navigate("edit lottery ${lottery!!.id}")
+                                navController.navigate("edit lottery ${lottery.id}")
                             },
-                            modifier = Modifier.fillMaxWidth().weight(0.45f),
+                            modifier = Modifier.fillMaxWidth().weight(1f),
                             colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
                             shape = RoundedCornerShape(5.dp)
                         ) {
@@ -424,15 +449,15 @@ fun WaitlistRow(navController: NavController,
                             )
                         }
 
-                        Spacer(modifier = Modifier.weight(0.1f))
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
 
 
                     Button(
-                        onClick = { navController.navigate("entrants/${lottery!!.id}") },
-                        modifier = Modifier.fillMaxWidth().weight(0.45f),
-                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                        onClick = { navController.navigate("entrants/${lottery.id}") },
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                         shape = RoundedCornerShape(5.dp)
                     ) {
                         Text(
@@ -449,8 +474,10 @@ fun WaitlistRow(navController: NavController,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-
                 }
+
+                SendLotteryNotification(lottery, currentUser, notificationRepository)
+
             }
 
         }
@@ -458,42 +485,90 @@ fun WaitlistRow(navController: NavController,
 
 }
 
+/**
+ * Screen to show a more detailed view of a waitlist for [lotteryID]
+ */
+@Composable
+fun WaitlistDetailsScreen(
+    navController: NavController,
+    lotteryID: String,
+    currentUser: UserProfile,
+    campsiteRepository: CampsiteRepository,
+    lotteryRepository: LotteryRepository,
+    notificationRepository: NotificationRepository
+) {
+    // Header and content in a Column so the content sits BELOW the header. (They used to be
+    // stacked on top of each other, and once the content could scroll it covered the header
+    // and swallowed taps on the back button.)
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(navController = navController, title = "LOTTERY")
+
+        WaitlistDetails(
+            Modifier.fillMaxSize(),
+            navController,
+            lotteryID,
+            currentUser,
+            campsiteRepository,
+            lotteryRepository,
+            notificationRepository,
+            false
+        )
+    }
+}
 
 /**
  * the details screen for the waitlist. Shows all campsites with guide links
  */
 @Composable
-fun WaitlistDetails(navController: NavController,
+fun WaitlistDetails(modifier: Modifier = Modifier,
+                    navController: NavController,
                     lotteryID: String,
                     currentUser: UserProfile,
                     campsiteRepository: CampsiteRepository,
-                    lotteryRepository: LotteryRepository){
+                    lotteryRepository: LotteryRepository,
+                    notificationRepository: NotificationRepository,
+                    invite: Boolean){
 
     var lottery by remember { mutableStateOf<Lottery?>(null) }
 
     var campsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
 
-    val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+    val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
 
-    // time until closure
-    var timeTill by remember { mutableStateOf<String>("") }
+
+    val timeTill = lottery?.let { formatDeadline(it.deadline) } ?: ""
+
+
+    val scope = rememberCoroutineScope()
 
     var campsitesReady by remember { mutableStateOf(false) }
 
 
-    LaunchedEffect(Unit) {
-
-        // update details from firebase
-        lotteryRepository.addListener { updated ->
+    // update details from firebase, and remove the listener when the screen closes
+    DisposableEffect(lotteryID) {
+        val listener = lotteryRepository.addListener { updated ->
             val lotteries = updated.filterNotNull()
 
             lottery = lotteries.find{it.id == lotteryID}
         }
 
-        lottery = lotteryRepository.getWithId(lotteryID)
+        onDispose { listener.remove() }
+    }
+
+    LaunchedEffect(Unit) {
+
+        /*
+        function created from claude prompt: "look through the code again and try to find bugs." + "fix 1"
+        claude opus 5.5 2026-11-29
+        https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+         */
+        // The lottery may have been deleted (e.g. opened from an old notification), so don't
+        // assume it exists; the screen shows "LOTTERY NOT FOUND" instead of crashing
+        val loaded = lotteryRepository.getWithId(lotteryID)
+        lottery = loaded
 
         val tempCampsites = ArrayList<Campsite>()
-        for (campsiteID in lottery!!.campsiteIDs) {
+        for (campsiteID in loaded?.campsiteIDs.orEmpty()) {
             val campsite = campsiteRepository.getWithId(campsiteID)
 
             if (campsite != null){
@@ -502,19 +577,37 @@ fun WaitlistDetails(navController: NavController,
         }
         campsites = tempCampsites
         campsitesReady = true
-
-
-        timeTill = formatDeadline(lottery!!.deadline)
-
     }
 
-    ScreenHeader(navController = navController,title = "LOTTERY")
+
+    // Still loading the lottery and its campsites
+    // (uses the passed in modifier so a weight from the caller applies while loading too,
+    // otherwise this takes all the height and squashes anything below it)
+    if (!campsitesReady) {
+        LoadingCircle(modifier.fillMaxSize())
+    }
+
+    // Finished loading but there's no lottery: it was deleted (now or while on this screen)
+    if (campsitesReady && lottery == null) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                "LOTTERY NOT FOUND",
+                fontWeight = FontWeight.Bold,
+                fontSize = 50.sp,
+                color = StarsColors.OnBackground,
+                textAlign = TextAlign.Center,
+                lineHeight = 50.sp
+            )
+        }
+    }
 
     // show when everything is loaded
     if (lottery != null && campsitesReady) {
 
 
-        Column(modifier = Modifier.fillMaxSize(),
+        // imePadding raises the card above the keyboard, and verticalScroll lets it scroll
+        // when the card is taller than the space left (it still centres when it fits)
+        Column(modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally) {
 
@@ -627,22 +720,20 @@ fun WaitlistDetails(navController: NavController,
 
 
                     // show join leave buttons if not closed
-                    if (timeTill != "Closed" && currentUser.id !in lottery!!.ownerIDs) {
+                    if (timeTill != "Closed" && currentUser.id !in lottery!!.ownerIDs && !invite) {
 
                         if (currentUser.id !in lottery!!.entrantIDs) {
+                            val isFull = lottery!!.entrantIDs.size >= lottery!!.waitlistCapacity
                             Button(
                                 onClick = {
-                                    //TODO: Update with better system if created
-                                    val newEntrantsList = ArrayList<String>()
-                                    newEntrantsList.addAll(lottery!!.entrantIDs)
-                                    newEntrantsList.add(currentUser.id)
-                                    lotteryRepository.addOrUpdate(lottery!!.copy(entrantIDs = newEntrantsList))
+                                    scope.launch { lotteryRepository.joinLottery(lottery!!.id, currentUser.id) }
                                 },
+                                enabled = !isFull,
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
                                 shape = RoundedCornerShape(5.dp)
                             ) {
-                                Text("Join",
+                                Text(if (isFull) "Waitlist Full" else "Join",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = StarsColors.OnAccent,
                                     textAlign = TextAlign.Center,
@@ -651,11 +742,7 @@ fun WaitlistDetails(navController: NavController,
                         } else if (currentUser.id in lottery!!.entrantIDs) {
                             Button(
                                 onClick = {
-                                    //TODO: Update with better system if created
-                                    val newEntrantsList = ArrayList<String>()
-                                    newEntrantsList.addAll(lottery!!.entrantIDs)
-                                    newEntrantsList.remove(currentUser.id)
-                                    lotteryRepository.addOrUpdate(lottery!!.copy(entrantIDs = newEntrantsList))
+                                    lotteryRepository.leaveLottery(lottery!!.id, currentUser.id)
                                 },
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
@@ -675,21 +762,73 @@ fun WaitlistDetails(navController: NavController,
                     // show owner buttons
                     if (currentUser.id in lottery!!.ownerIDs) {
 
-                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        Column (modifier = Modifier.fillMaxWidth()) {
 
                             // edit if not closed
                             if (timeTill != "Closed") {
+                                Row (modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
+                                    Button(
+                                        onClick = {
+                                            navController.navigate("edit lottery ${lottery!!.id}")
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            "Edit Lottery",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = StarsColors.OnAccent,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            autoSize = TextAutoSize.StepBased(
+                                                minFontSize = 1.sp,
+                                                maxFontSize = 24.sp,
+                                                stepSize = 1.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
 
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Button(
+                                        onClick = {
+                                            navController.navigate("invite owner/${Uri.encode(lottery!!.id)}")
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            "Invite Owner",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = StarsColors.OnAccent,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            autoSize = TextAutoSize.StepBased(
+                                                minFontSize = 1.sp,
+                                                maxFontSize = 24.sp,
+                                                stepSize = 1.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row (modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                                // always view entrants
                                 Button(
-                                    onClick = {
-                                        navController.navigate("edit lottery ${lottery!!.id}")
-                                    },
-                                    modifier = Modifier.fillMaxWidth().weight(0.45f),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                    onClick = { navController.navigate("entrants/${lottery!!.id}") },
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                                     shape = RoundedCornerShape(5.dp)
                                 ) {
                                     Text(
-                                        "Edit Lottery",
+                                        "View Entrants",
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = StarsColors.OnAccent,
                                         textAlign = TextAlign.Center,
@@ -700,69 +839,53 @@ fun WaitlistDetails(navController: NavController,
                                             stepSize = 1.sp
                                         ),
                                         modifier = Modifier.fillMaxWidth()
-
                                     )
                                 }
 
-                                Spacer(modifier = Modifier.weight(0.1f))
                             }
-
-
-
-                            // always view entrants
-                            Button(
-                                onClick = { navController.navigate("entrants/${lottery!!.id}") },
-                                modifier = Modifier.fillMaxWidth().weight(0.45f),
-                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                shape = RoundedCornerShape(5.dp)
-                            ) {
-                                Text(
-                                    "View Entrants",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = StarsColors.OnAccent,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 24.sp,
-                                        stepSize = 1.sp
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
                         }
-                    }
 
+                        SendLotteryNotification(lottery!!, currentUser, notificationRepository)
+
+                    }
                 }
             }
         }
     }
-
 }
 
-
+/**
+ * Screen to provide a view of all lotteries owned by the [currentUser]
+ */
 @Composable
 fun OwnerViewOwnLotteries(navController: NavController,
                           lotteryRepository: LotteryRepository,
                           campsiteRepository: CampsiteRepository,
-                          currentUser: UserProfile){
+                          currentUser: UserProfile,
+                          notificationRepository: NotificationRepository){
 
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
 
-    // weather or not to show filters
+    // whether to show filters
     var expanded by remember { mutableStateOf(false) }
 
     // the lotteries that should be shown
-    var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var selectedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
 
-    LaunchedEffect(Unit){
+    // false until the listener's first result arrives, so the screen shows a loading circle
+    var loaded by remember { mutableStateOf(false) }
 
-        lotteryRepository.addListener { updated ->
+    // Remove the listener when the screen closes, otherwise every visit adds another one
+    DisposableEffect(Unit){
+
+        val listener = lotteryRepository.addListener { updated ->
             lotteries = updated.filterNotNull()
+            loaded = true
         }
+
+        onDispose { listener.remove() }
     }
 
     val tempSelectedList = ArrayList<Lottery>()
@@ -773,7 +896,7 @@ fun OwnerViewOwnLotteries(navController: NavController,
         }
     }
 
-    selectedLottries = tempSelectedList
+    selectedLotteries = tempSelectedList
 
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -782,13 +905,168 @@ fun OwnerViewOwnLotteries(navController: NavController,
             navController = navController, title = "LOTTERIES"
         )
 
-        WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository)
+        if (!loaded) {
+            LoadingCircle()
+        } else {
+            WaitlistList(navController, selectedLotteries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
+        }
     }
 
 }
 
 
+/**
+ * lets [currentUser] send entrants notifications about their [lottery].
+ */
+@Composable
+fun SendLotteryNotification(lottery: Lottery, currentUser: UserProfile, notificationRepository: NotificationRepository){
 
+    var showNotification by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+
+    var buttonName by remember { mutableStateOf("") }
+    var padd by remember { mutableStateOf(12.dp) }
+
+    if (!showNotification){
+        buttonName = "Send Notification"
+        padd = 12.dp
+    }
+    else {
+        buttonName = "Hide Notification"
+        padd = 0.dp
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+
+        Button(
+            onClick = { showNotification = !showNotification },
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = padd),
+            colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
+            shape = RoundedCornerShape(5.dp)
+        ) {
+            Text(
+                buttonName,
+                style = MaterialTheme.typography.titleLarge,
+                color = StarsColors.OnAccent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (showNotification) {
+            OutlinedTextField(
+                value = message,
+                onValueChange = { message = it },
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = StarsColors.OnSurface,
+                    focusedContainerColor = StarsColors.OnSurface,
+                    unfocusedTextColor = StarsColors.OnBackground,
+                    focusedTextColor = StarsColors.OnBackground,
+                    unfocusedLabelColor = StarsColors.OnBackground,
+                    focusedLabelColor = StarsColors.OnBackground
+                ),
+                shape = RoundedCornerShape(
+                    topStart = 10.dp,
+                    topEnd = 10.dp,
+                    bottomStart = 10.dp,
+                    bottomEnd = 30.dp
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("sendNotification").padding(horizontal = 12.dp, vertical = 4.dp),
+                // A message, so a normal text keyboard that capitalizes each sentence
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done
+                ),
+            )
+
+
+            val scope = rememberCoroutineScope()
+            Button(onClick = {scope.launch {
+
+                    for (user in lottery.entrantIDs) {
+                        notificationRepository.sendNotification(
+                            Notification(
+                                UUID.randomUUID().toString(),
+                                userId = user,
+                                content = message,
+                                navDestination = "waitlist details/${lottery.id}",
+                                senderIds = listOf(currentUser.id)
+                            )
+                        )
+                    }
+                    showNotification = !showNotification
+                    message = ""
+                }
+            },
+                shape = RoundedCornerShape(5.dp),
+                colors = ButtonDefaults.buttonColors(StarsColors.Confirm, StarsColors.OnAccent),
+                modifier = Modifier.testTag("Send").padding(horizontal = 12.dp)) {
+                Text("Send",textAlign = TextAlign.Center, maxLines = 1, autoSize = TextAutoSize.StepBased(
+                    minFontSize = 1.sp,
+                    maxFontSize = 24.sp,
+                    stepSize = 1.sp
+                ),
+                    color = StarsColors.OnAccent)
+            }
+
+            Spacer(modifier = Modifier.padding(4.dp))
+
+        }
+    }
+}
+
+
+
+/*
+written by prompt: code + "how do I make it so that the time tiil
+displayed is working off of alberta time. Also, do I need to change this in any other function."
+claude sonnet 5.5 2026-11-29
+https://claude.ai/share/8bc66c9d-ede8-4142-ac53-2e2698d5026b
+ */
+
+// Use the same TimeZone / Calendar / SimpleDateFormat / Date imports your file already uses
+// for formatDeadline, so the types match.
+
+val ALBERTA_ZONE: TimeZone = TimeZone.getTimeZone("America/Edmonton")
+val UTC_ZONE: TimeZone = TimeZone.getTimeZone("UTC")
+
+/**
+ * Date pickers return midnight UTC for the chosen calendar day. This turns that value into the
+ * moment that day ENDS in Alberta (23:59:59.999, America/Edmonton), so a deadline of "Nov 29"
+ * stays open for all of Nov 29 Alberta time. Daylight saving is handled by the zone.
+ *
+ * Use this anywhere you compare a stored deadline / booking deadline / period end to "now".
+ */
+fun albertaEndOfDay(pickedUtcMidnight: Long): Long {
+    val picked = Calendar.getInstance(UTC_ZONE).apply { timeInMillis = pickedUtcMidnight }
+    return Calendar.getInstance(ALBERTA_ZONE).apply {
+        clear()
+        set(
+            picked.get(Calendar.YEAR),
+            picked.get(Calendar.MONTH),
+            picked.get(Calendar.DAY_OF_MONTH),
+            23, 59, 59
+        )
+        set(Calendar.MILLISECOND, 999)
+    }.timeInMillis
+}
+
+/** Today's Alberta calendar date as the midnight-UTC value the pickers use. */
+fun albertaTodayAsPickerMillis(nowMillis: Long = System.currentTimeMillis()): Long {
+    val now = Calendar.getInstance(ALBERTA_ZONE).apply { timeInMillis = nowMillis }
+    return Calendar.getInstance(UTC_ZONE).apply {
+        clear()
+        set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
+
+/**
+ * For displaying a picker-derived date (a calendar day stored as midnight UTC).
+ * Formatting it in the device zone would show the previous day in Alberta.
+ */
+fun pickerDateFormat(pattern: String, locale: Locale): SimpleDateFormat =
+    SimpleDateFormat(pattern, locale).apply { timeZone = UTC_ZONE }
 
 /*
 written by claude prompt: "I have an epoch and I want to make a label that shows the time until that epoch"
@@ -797,28 +1075,28 @@ https://claude.ai/share/84b82f23-3aef-4f6f-af3e-2b24d9c15f0b
  */
 /**
  * formats the time so that if it's less than 7 days away it shows a countdown, if its more then it
- * shows the date of the deadline.
+ * shows the date of the deadline (in the device's time zone).
  */
 fun formatDeadline(epochMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    val remainingMillis = epochMillis - nowMillis
+    // The stored value is the picked day at midnight UTC. It is compared raw so the app closes
+    // entry at the same moment the LotteryDraw cloud function draws (5-6 PM Alberta the day before).
+    val deadlineMillis = epochMillis
+    val remainingMillis = deadlineMillis - nowMillis
     if (remainingMillis <= 0L) return "Closed"
 
     // More than 7 days away: show the date instead of a countdown
     if (remainingMillis > 7 * 86_400_000L) {
-        // The date picker returns midnight UTC, so read the date in UTC
-        val utc = TimeZone.getTimeZone("UTC")
-
-        val deadlineYear = Calendar.getInstance(utc).apply { timeInMillis = epochMillis }
-            .get(Calendar.YEAR)
-        val currentYear = Calendar.getInstance(utc).apply { timeInMillis = nowMillis }
-            .get(Calendar.YEAR)
+        val deadlineYear = Calendar.getInstance()
+            .apply { timeInMillis = deadlineMillis }.get(Calendar.YEAR)
+        val currentYear = Calendar.getInstance()
+            .apply { timeInMillis = nowMillis }.get(Calendar.YEAR)
 
         // Only include the year if the deadline is in a later year
         val pattern = if (deadlineYear > currentYear) "MMM dd, yyyy" else "MMM dd"
 
+        // Device time zone, so the label shows the day entry actually closes on
         return "Closes: " + SimpleDateFormat(pattern, Locale.getDefault())
-            .apply { timeZone = utc }
-            .format(Date(epochMillis))
+            .format(Date(deadlineMillis))
     }
 
     val totalSeconds = remainingMillis / 1000

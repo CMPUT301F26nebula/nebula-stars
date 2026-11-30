@@ -1,3 +1,6 @@
+/*
+Contains a data class with information about a lottery
+ */
 package com.example.stars
 
 
@@ -14,6 +17,7 @@ package com.example.stars
  * @param waitlistCapacity The number of people who can enter the lottery
  * @param pendingWinnerIDs The list of people who have been drawn as winners but have not accepted yet
  * @param confirmedIDs The list of people who have booked dates to use a campsite
+ * @param bookingDeadline The end time of a users ability to book a campsite
  */
 data class Lottery (
     override val id: String = "",
@@ -25,5 +29,6 @@ data class Lottery (
     var entrantIDs: List<String> = emptyList(),
     val waitlistCapacity: Int = 0,
     val pendingWinnerIDs: List<String> = emptyList(),
-    val confirmedIDs: List<String> = emptyList()
+    val confirmedIDs: List<String> = emptyList(),
+    val bookingDeadline: Long = (-1).toLong()
 ): UniqueIdentifier

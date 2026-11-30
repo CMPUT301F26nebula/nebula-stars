@@ -1,9 +1,15 @@
+/*
+Contains a generic confirmation prompt modal
+ */
 package com.example.stars
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 
 /**
  * Generic alert for double checking that the user actually wants to do something
@@ -24,19 +30,26 @@ fun ConfirmOrDenyModal(
         onDismissRequest = onCancel,
         confirmButton = {
             Button(
-                onClick = onConfirm
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Confirm),
+                shape = RoundedCornerShape(5.dp)
             ) {
                 Text("Confirm")
             }
         },
         dismissButton = {
             Button(
-                onClick = onCancel
+                onClick = onCancel,
+                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Cancel),
+                shape = RoundedCornerShape(5.dp)
             ) {
                 Text("Back")
             }
         },
         title = title,
-        text = content
+        text = content,
+        textContentColor = StarsColors.OnSurface,
+        shape = RoundedCornerShape(10.dp)
+
     )
 }

@@ -31,15 +31,16 @@ class AppPolicyScreenTest {
                 }
             }
 
-            val user = remember { UserProfile("Policy Test") }
+                       val user = remember { UserProfile("Policy Test") }
+
             val userRepository = remember {
                 UserRepository(scope)
-
             }
+
             val notificationRepository = remember {
                 NotificationRepository(scope)
             }
-
+           
             NavHost(
                 navController = navController,
                 startDestination = "settings"

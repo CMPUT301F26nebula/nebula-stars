@@ -6,6 +6,7 @@ package com.example.stars
 import android.util.Log
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -61,6 +62,11 @@ class AddUpdateCampsite {
         // Go to the uploader screen
         composeTestRule.onNodeWithTag("ownerHome").performClick()
         composeTestRule.onNodeWithTag("uploadCampsiteButton").performClick()
+        // The screen shows a loading circle until it knows whether the campsite exists,
+        // so wait for the form before typing
+        composeTestRule.waitUntil(timeoutMillis = 10000) {
+            composeTestRule.onAllNodesWithTag("titleInput").fetchSemanticsNodes().isNotEmpty()
+        }
         // Input form fields
         composeTestRule.onNodeWithTag("titleInput").performTextReplacement("Test Campsite $uuid")
         composeTestRule.onNodeWithTag("descriptionInput").performTextReplacement("Home of the Flying Spaghetti Monster")

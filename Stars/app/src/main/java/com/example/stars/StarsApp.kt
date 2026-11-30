@@ -15,11 +15,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -30,11 +30,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.savedstate.SavedState
-import com.google.firebase.firestore.ListenerRegistration
 import com.example.stars.ui.theme.StarsPalette
 import com.example.stars.ui.theme.ThemePresets
-import androidx.compose.runtime.mutableFloatStateOf
+import com.google.firebase.firestore.ListenerRegistration
 
 object StarsColors {
     // the active theme, changing this recolors the whole app
@@ -129,6 +127,7 @@ fun StarsApp(notifs: Boolean = false) {
 
     }
 
+
     /**
      * to end of launchEffect generated bty claude conversation starting at:
      * "exlpain to me what this does" followed by code
@@ -198,7 +197,6 @@ fun StarsApp(notifs: Boolean = false) {
 
             ) {
                 composable("home") { HomeScreen(navController, currentUser) }
-                composable("scan qr code") { QRCodeScannerScreen(navController) }
                 composable("campsites") {
                     CampsitesScreen(
                         navController,
@@ -215,13 +213,15 @@ fun StarsApp(notifs: Boolean = false) {
                 composable("waitlists") { WaitlistListScreen(navController,
                     lotteryRepository,
                     campsiteRepository,
-                    currentUser)
+                    currentUser,
+                    notificationRepository)
                 }
 
                 composable("owner lotteries") { OwnerViewOwnLotteries(navController,
                     lotteryRepository,
                     campsiteRepository,
-                    currentUser)
+                    currentUser,
+                    notificationRepository)
                 }
 
                 composable("reservations") {
@@ -229,7 +229,8 @@ fun StarsApp(notifs: Boolean = false) {
                         navController,
                         currentUser,
                         reservationRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
                 composable("messages") { MessagesScreen(navController, currentUser) }
@@ -322,6 +323,14 @@ fun StarsApp(notifs: Boolean = false) {
                         navController,
                         notificationRepository,
                         userRepository
+                    )
+                }
+                composable("owned notifications") {
+                    OwnerViewNotificationsScreen(
+                        navController,
+                        notificationRepository,
+                        userRepository,
+                        currentUser
                     )
                 }
                 composable("owned campsites") {
@@ -431,10 +440,14 @@ fun StarsApp(notifs: Boolean = false) {
                                 imageRepo = imageRepository,
                                 userRepository = userRepository,
                                 lotteryRepository = lotteryRepository,
-                                reservationRepository = reservationRepository
+                                reservationRepository = reservationRepository,
+                                notificationRepository = notificationRepository
                             )
                         }
                         )
+                    } else {
+                        // campsite is still loading from its listener
+                        StarsBackground(Modifier, { LoadingCircle() })
                     }
                 }
                 composable(
@@ -559,7 +572,8 @@ fun StarsApp(notifs: Boolean = false) {
                         reservationRepository = reservationRepository,
                         campsiteRepository = campsiteRepository,
                         userRepository = userRepository,
-                        notificationRepository = notificationRepository
+                        notificationRepository = notificationRepository,
+                        lotteryRepository = lotteryRepository
                     )
                 }
 
@@ -570,7 +584,8 @@ fun StarsApp(notifs: Boolean = false) {
                         reservationRepository,
                         campsiteRepository,
                         userRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
 
@@ -581,7 +596,8 @@ fun StarsApp(notifs: Boolean = false) {
                         campsiteRepository,
                         currentUser,
                         userRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
 
@@ -594,13 +610,54 @@ fun StarsApp(notifs: Boolean = false) {
                 ){backStackEntry ->
                     val lotteryID = backStackEntry.arguments
                         ?.getString("lotteryID").orEmpty()
-                    WaitlistDetails(
+                    WaitlistDetailsScreen(
                     navController = navController,
                     lotteryID = lotteryID,
                     currentUser = currentUser,
                     campsiteRepository = campsiteRepository,
-                    lotteryRepository = lotteryRepository
+                    lotteryRepository = lotteryRepository,
+                    notificationRepository = notificationRepository
                 )}
+
+                composable(route = "invite owner/{lotteryID}",
+                    arguments = listOf(
+                        navArgument("lotteryID") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    val lotteryID = backStackEntry.arguments
+                        ?.getString("lotteryID").orEmpty()
+                    InviteOwnerScreen(
+                        navController = navController,
+                        currentUser = currentUser,
+                        lotteryId = lotteryID,
+                        lotteryRepository = lotteryRepository,
+                        userRepository = userRepository,
+                        campsiteRepository = campsiteRepository,
+                        notificationRepository = notificationRepository,
+                        imageRepository = imageRepository
+                    )
+                }
+
+                composable(route = "notification lottery invite/{lotteryID}",
+                    arguments = listOf(
+                        navArgument("lotteryID") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    val lotteryID = backStackEntry.arguments
+                        ?.getString("lotteryID").orEmpty()
+                    NotificationLotteryInvite(
+                        navController = navController,
+                        currentUser = currentUser,
+                        lotteryId = lotteryID,
+                        lotteryRepository = lotteryRepository,
+                        campsiteRepository = campsiteRepository,
+                        notificationRepository = notificationRepository
+                    )
+                }
             }
 
                 if (!isOnline) {
@@ -609,6 +666,11 @@ fun StarsApp(notifs: Boolean = false) {
 
         }
 
+        }
+    } else {
+        // The user's profile is still loading at startup
+        StarsBackground {
+            LoadingCircle()
         }
     }
 

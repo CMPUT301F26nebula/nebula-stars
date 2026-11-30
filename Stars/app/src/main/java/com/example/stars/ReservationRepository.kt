@@ -38,7 +38,10 @@ class ReservationRepository(private val scope: CoroutineScope):
             .get().await()
             .toObjects(dataClass)
             .filter { reservation ->
-                reservation.status == ReservationStatus.ACCEPTED && reservation.timeRange.end < now
+                // timeRange.end is the last day at midnight UTC; the stay is only over once
+                // that day ends in Alberta
+                reservation.status == ReservationStatus.ACCEPTED &&
+                        albertaEndOfDay(reservation.timeRange.end) < now
             }
             .maxByOrNull { it.timeRange.end }
     }

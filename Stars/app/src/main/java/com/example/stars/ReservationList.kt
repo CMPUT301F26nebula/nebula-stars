@@ -1,3 +1,6 @@
+/*
+Composables making up the screen containing the list of reservations
+ */
 package com.example.stars
 
 import androidx.compose.foundation.background
@@ -31,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.text.SimpleDateFormat
 import java.util.Date
 
 /**
@@ -48,7 +50,7 @@ fun ReservationCard(
     onClick: (Reservation) -> Unit = {}
 ) {
     var colour: androidx.compose.ui.graphics.Color
-    val simpleDateFormat = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+    val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
 
 
     // change the shown status text to the correct word to the status and the colour to match
@@ -208,6 +210,9 @@ fun ReservationListModal(
                         campsites = campsites,
                         onClick = onClick
                     )
+                } else {
+                    // campsite names are still loading
+                    LoadingCircle(Modifier.fillMaxWidth().padding(32.dp))
                 }
             }
         }
