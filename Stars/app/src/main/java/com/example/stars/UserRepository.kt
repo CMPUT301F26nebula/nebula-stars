@@ -1,7 +1,5 @@
 /*
 Contains repository helper class to get and store UserProfile objects from firestore
-
-TODO: Recalculate availability schedule for campsite after deleting user info (if necessary dependent on schedule implementation)
  */
 package com.example.stars
 

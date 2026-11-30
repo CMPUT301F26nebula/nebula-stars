@@ -1,3 +1,6 @@
+/*
+Provides composables for the admin user profile view screen
+ */
 package com.example.stars
 
 import android.net.Uri

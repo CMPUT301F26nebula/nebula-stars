@@ -1,5 +1,5 @@
 /**
- * Data class representing a campsite reservation in the database
+ * Data classes representing a campsite reservation in the database
  */
 package com.example.stars
 

@@ -8,15 +8,19 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class StarsFirebaseMessagingService : FirebaseMessagingService() {
-    // Called when the app instance registers with FCM or its FID rotates.
-    // Send this ID to Firestore or your backend so your Cloud Function can target this device.
+    /**
+     * Called when the app instance with id [installationId] registers with FCM or its FID rotates.
+     * Send this ID to Firestore or your backend so your Cloud Function can target this device.
+     */
     override fun onRegistered(installationId: String) {
         super.onRegistered(installationId)
         PushTokenManager.saveFidForDevice(this, installationId)
     }
 
-    // Called when a message arrives while the app is in the foreground,
-    // or whenever a data-only payload arrives in the background/foreground.
+    /**
+     * Called when a [remoteMessage] arrives while the app is in the foreground,
+     * or whenever a data-only payload arrives in the background/foreground.
+    */
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
         // Handle foreground notifications or data payloads

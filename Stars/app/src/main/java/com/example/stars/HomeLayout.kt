@@ -1,3 +1,6 @@
+/*
+Skeleton composables for the home screen
+ */
 package com.example.stars
 
 import androidx.compose.foundation.background

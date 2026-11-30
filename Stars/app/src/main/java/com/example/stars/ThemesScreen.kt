@@ -1,20 +1,42 @@
+/*
+Composables for users to select their app theme
+ */
 package com.example.stars
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,29 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.stars.ui.theme.ThemePresets
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 
 /**
- * Lets the user pick a color theme, and their choice is saved in firestore
+ * Lets the [currentUser] pick a color theme, and their choice is saved in [userRepository]
  */
 @Composable
 fun ThemesScreen(navController: NavController, currentUser: UserProfile, userRepository: UserRepository) {
@@ -156,7 +158,11 @@ fun ThemesScreen(navController: NavController, currentUser: UserProfile, userRep
 }
 
 /**
- * Hue and intensity sliders and a light/dark background switch and a strip previewing the Custom theme colors
+ * [hue] and [saturation] sliders and a [lightBackground] switch and a strip previewing the Custom theme colors
+ * @param onHueChange callback when hue changes from default
+ * @param onSaturationChange callback when saturation changes
+ * @param onLightBackgroundChange callback when background mode changes
+ * @param onDone callback on confirmation of colour
  */
 @Composable
 fun CustomColorPicker(
@@ -215,6 +221,12 @@ fun CustomColorPicker(
 
 /**
  * A slider with a color gradient behind it
+ * @param value default value
+ * @param onValueChange callback when value changes
+ * @param onValueChangeFinished callback when user confirms value
+ * @param range set of possible values
+ * @param gradient set of colours to display
+ * @param testTag for debug purposes
  */
 @Composable
 private fun GradientSlider(

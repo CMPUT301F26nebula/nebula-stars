@@ -1,3 +1,6 @@
+/*
+Contains composables for a campsite information row within the campsites list
+ */
 package com.example.stars
 
 import androidx.compose.ui.graphics.Color
@@ -30,6 +33,11 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * Campsite card displayed in the campsite list
+ * @param campsite
+ * @param color
+ * @param modifier
+ * @param onClick
+ * @param imageRepository
  */
 @Composable
 fun CampsiteRow(

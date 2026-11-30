@@ -1,3 +1,6 @@
+/*
+Composables to provide profile editing features for the user
+ */
 package com.example.stars
 
 import android.net.Uri
@@ -41,28 +44,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.navigation.NavController
 import androidx.navigation.navOptions
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import androidx.core.net.toUri
 
 
 /**
+ * Screen for [currentUser] to edit their profile details
  * first shows edit and delete buttons, then if edit press allows users to change name, email, phone
  * and if delete press confirmation before sending you to make new profile
- * BUG: if you are offline and try to update something it will crash
- * probably because addOrUpdateUser is runBlocking
  */
 @Composable
 fun EditProfile(navController: NavController, currentUser: UserProfile, userRepository: UserRepository, imageRepository: ImageRepository){
@@ -547,6 +546,7 @@ fun EditProfile(navController: NavController, currentUser: UserProfile, userRepo
 
 
 /**
+ * If [currentUser] does not have a filled in profile, this composable prompts them to create it
  * on start or on delete, this screen pop's up so that you enter your name and email
  * this screen blocks you from going anywhere until you make your new account
  */

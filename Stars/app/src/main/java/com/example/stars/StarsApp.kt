@@ -3,7 +3,6 @@
  */
 package com.example.stars
 
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -16,11 +15,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -31,11 +30,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.savedstate.SavedState
-import com.google.firebase.firestore.ListenerRegistration
 import com.example.stars.ui.theme.StarsPalette
 import com.example.stars.ui.theme.ThemePresets
-import androidx.compose.runtime.mutableFloatStateOf
+import com.google.firebase.firestore.ListenerRegistration
 
 object StarsColors {
     // the active theme, changing this recolors the whole app

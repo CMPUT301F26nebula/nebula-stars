@@ -102,20 +102,17 @@ fun Modifier.scaleToFitWidth(designWidth: Dp): Modifier = this.layout { measurab
  * Restyled by Gemini, "Working on this android app in jetpack compose.
  * Please set up the layout of UpdateLotteryScreen such that all elements are visible and usable
  * in a scrollable column and everything is styled/themed to match ProfileScreen. " 2026-11-05
+ * this function was re-written by claude prompt: code + "I have the problem that you can select dates
+ * before the buttons are enabled and then hit set even if the dates now lie outside to permissable ranges.
+ * How do I fix this?" + "write the whole function out."
+ * claude sonnet 5.5 2026-11-29
+ * https://claude.ai/share/8bc66c9d-ede8-4142-ac53-2e2698d5026b
  *
  * @param navController
  * @param currentUser The ID of the currently logged in user
  * @param campsiteRepo The global campsite repository
  * @param lotteryRepo The global lottery repository
- * @param lotteryId The ID of the lottery to update, or leave empty to make a new one
- */
-
-/*
-this function was re-written by claude prompt: code + "I have the problem that you can select dates
-before the buttons are enabled and then hit set even if the dates now lie outside to permissable ranges.
-How do I fix this?" + "write the whole function out."
-claude sonnet 5.5 2026-11-29
-https://claude.ai/share/8bc66c9d-ede8-4142-ac53-2e2698d5026b
+ * @param lotteryIdArg The ID of the lottery to update, or leave empty to make a new one
  */
 @Composable
 fun UpdateLotteryScreen(

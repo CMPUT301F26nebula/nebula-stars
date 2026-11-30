@@ -1,7 +1,8 @@
+/*
+Contains composables for components of the home screen
+ */
 package com.example.stars
 
-import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +52,8 @@ import androidx.navigation.compose.rememberNavController
 
 /**
  * Home screen to navigate to everything else
+ * @param navController
+ * @param currentUser
  */
 @Composable
 fun HomeScreen(navController: NavController, currentUser: UserProfile) {
@@ -151,6 +154,12 @@ fun HomeScreen(navController: NavController, currentUser: UserProfile) {
     }
 }
 
+/**
+ * Changes the permission level of a user
+ * @param selected the requested permission level for the user
+ * @param maxPermission the highest permission the user is allowed
+ * @param onSelect callback to change the permission level
+ */
 @Composable
 private fun RoleSwitch(
     selected: UserPermission,
@@ -184,6 +193,11 @@ private fun RoleSwitch(
 /**
  * a button in the role switch
  * filled with the highlight color when selected.
+ * @param label Label text
+ * @param tag test tag for debug purposes
+ * @param isSelected default selection state
+ * @param modifier
+ * @param onClick
  */
 @Composable
 private fun RoleButton(

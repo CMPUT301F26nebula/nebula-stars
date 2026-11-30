@@ -483,6 +483,9 @@ fun WaitlistRow(navController: NavController,
 
 }
 
+/**
+ * Screen to show a more detailed view of a waitlist for [lotteryID]
+ */
 @Composable
 fun WaitlistDetailsScreen(
     navController: NavController,
@@ -887,7 +890,9 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
     }
 }
 
-
+/**
+ * Screen to provide a view of all lotteries owned by the [currentUser]
+ */
 @Composable
 fun OwnerViewOwnLotteries(navController: NavController,
                           lotteryRepository: LotteryRepository,
@@ -947,7 +952,7 @@ fun OwnerViewOwnLotteries(navController: NavController,
 
 
 /**
- * let's the owners send entrants notifications.
+ * lets [currentUser] send entrants notifications about their [lottery].
  */
 @Composable
 fun SendLotteryNotification(lottery: Lottery, currentUser: UserProfile, notificationRepository: NotificationRepository){

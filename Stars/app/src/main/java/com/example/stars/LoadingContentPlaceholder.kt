@@ -1,3 +1,6 @@
+/*
+Proxies for content not yet loaded
+ */
 package com.example.stars
 
 import androidx.compose.foundation.layout.Box
