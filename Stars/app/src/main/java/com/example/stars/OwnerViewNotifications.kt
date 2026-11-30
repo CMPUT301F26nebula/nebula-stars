@@ -31,11 +31,13 @@ import androidx.navigation.NavController
 fun OwnerViewNotificationsScreen(navController: NavController, notificationRepository: NotificationRepository, userRepository: UserRepository, currentUser: UserProfile) {
     // Start by getting the list of notifications
     val notifications = remember { mutableStateListOf<Notification>() }
+    // false until loaded, so the screen shows a loading circle
+    var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         notifications.addAll(notificationRepository.getGlobalNotifications().filter {
             currentUser.id in it.senderIds && "Requesting Admin Status" !in it.content
         }.sortedBy {it.timestamp }.distinctBy { it.timestamp/1000 })
-
+        loaded = true
     }
 
 
@@ -46,6 +48,10 @@ fun OwnerViewNotificationsScreen(navController: NavController, notificationRepos
             navController = navController,
             title = "MY NOTIFICATIONS"
         )
+
+        if (!loaded) {
+            LoadingCircle()
+        }
 
         // column for each individual user card
         LazyColumn(horizontalAlignment = Alignment.CenterHorizontally) {

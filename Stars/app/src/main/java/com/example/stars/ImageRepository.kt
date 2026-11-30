@@ -3,6 +3,7 @@ Contains repository helper class to get and store ImageUpload objects from fires
  */
 package com.example.stars
 import android.net.Uri
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.storage.storage
 import java.util.UUID
@@ -48,7 +49,18 @@ class ImageRepository(private val scope: CoroutineScope):
      */
     fun deleteImage(imageId: String) {
         scope.launch {
-            storageRef.child("images/$imageId.jpg").delete().await()
+            /*
+            function created from claude prompt: "ignore 11 to 13, fix the image deletion problem"
+            claude opus 5.5 2026-11-29
+            https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+             */
+            // The file may already be gone (e.g. an admin deleted it); an uncaught error here
+            // would crash the app, so just log it
+            try {
+                storageRef.child("images/$imageId.jpg").delete().await()
+            } catch (e: Exception) {
+                Log.w("ImageRepository", "Couldn't delete image file $imageId", e)
+            }
             //collection.document(imageId).delete().await()
         }
         removeWithId(imageId)

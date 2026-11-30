@@ -61,9 +61,12 @@ import androidx.navigation.compose.rememberNavController
 fun NotificationsScreen(navController: NavController, currentUser: UserProfile, notificationRepository: NotificationRepository, userRepository: UserRepository) {
     // Start by getting the list of notifications
     val notifications = remember { mutableStateListOf<Notification>() }
+    // false until loaded, so the screen shows a loading circle instead of "No notifications found"
+    var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         notifications.addAll(notificationRepository.getWithUserId(currentUser.id))
         notifications.sortBy { it.read }
+        loaded = true
     }
 
 
@@ -87,7 +90,9 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (notifications.isEmpty()) {
+            if (!loaded) {
+                LoadingCircle()
+            } else if (notifications.isEmpty()) {
                 Text(
                     "No notifications found",
                     modifier = Modifier.fillMaxWidth(),

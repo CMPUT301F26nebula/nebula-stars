@@ -22,6 +22,7 @@ import androidx.compose.material3.CardDefaults.cardColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +54,16 @@ fun AdminViewUserProfiles(navController: NavController, userRepository: UserRepo
     claude sonnet 5.5 2026-11-23
     https://claude.ai/share/c67ca8f5-33e2-4715-a58d-36c88dbbfe32
      */
-    LaunchedEffect(Unit) {
-        userRepository.addListener { updated ->
+    // Remove the listener when the screen closes, otherwise every visit adds another one
+    // false until the listener's first result arrives, so the screen shows a loading circle
+    var loaded by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val listener = userRepository.addListener { updated ->
             users = updated.filterNotNull()
+            loaded = true
         }
+
+        onDispose { listener.remove() }
     }
 
     // column to hold things and make background purple
@@ -66,6 +73,10 @@ fun AdminViewUserProfiles(navController: NavController, userRepository: UserRepo
             navController = navController,
             title = "Users"
         )
+
+        if (!loaded) {
+            LoadingCircle()
+        }
 
         // column for each individual user card
         LazyColumn(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -369,7 +380,10 @@ fun AdminCampsiteActions(campsite: Campsite, userRepository: UserRepository, cam
             ) {
                 Button(
                     onClick = {
-                        val user = runBlocking { userRepository.getWithId(campsite.id) }
+                        // Look up the campsite's OWNER (was campsite.id, which never matched a user)
+                        // (claude opus 5.5 2026-11-29, prompt: "fix 1 to 3",
+                        // https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i)
+                        val user = runBlocking { userRepository.getWithId(campsite.ownerId) }
 
                         if (user != null) {
                             runBlocking { userRepository.banOwner(user) }
@@ -397,7 +411,11 @@ fun AdminCampsiteActions(campsite: Campsite, userRepository: UserRepository, cam
 
                 Button(
                     onClick = {
-                        runBlocking { campsiteRepository.removeWithId(campsite.id) }
+                        // removeCampsite also updates/deletes its lotteries, notifies entrants and
+                        // deletes its images; removeWithId only deleted the document
+                        // (claude opus 5.5 2026-11-29, prompt: "fix 1 to 3",
+                        // https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i)
+                        runBlocking { campsiteRepository.removeCampsite(campsite.id) }
                     },
                     modifier = Modifier
                         .testTag("Remove Campsite")

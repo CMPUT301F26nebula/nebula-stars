@@ -57,6 +57,12 @@ import androidx.navigation.NavController
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import kotlinx.coroutines.launch
 
 /**
  * Prompts the user with a calendar, campsite selector (if applicable), and accept/decline
@@ -73,6 +79,12 @@ import kotlin.math.min
  * NOTE: does not make a cancelled reservation since no reservation existed to be cancelled
  * NOTE: does not send a confirmation notification of cancellation
  */
+
+/*
+function re-written by prompt: code + "write the file with bug fixes"
+claude sonnet 5.5 2026-11-29
+https://claude.ai/share/8bc66c9d-ede8-4142-ac53-2e2698d5026b
+ */
 @Composable
 fun NotificationLotteryConfirmation(
     navController: NavController,
@@ -84,75 +96,177 @@ fun NotificationLotteryConfirmation(
     userRepository: UserRepository,
     notificationRepository: NotificationRepository) {
 
+
     var decline by remember { mutableStateOf(false) }
     var accept by remember { mutableStateOf(false) }
 
-    //var startDate by remember { mutableStateOf(GregorianCalendar.getInstance()) }
+    // accept/decline run against the server (see LotteryRepository.acceptWinAndBook/declineWin)
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var submitting by remember { mutableStateOf(false) }
+
     var startDate by remember { mutableLongStateOf(0L) }
-    //var endDate by remember { mutableStateOf(GregorianCalendar.getInstance()) }
     var endDate by remember { mutableLongStateOf(0L) }
 
     var lottery by remember { mutableStateOf(Lottery()) }
     val campsites = remember { mutableStateListOf<Campsite>() }
-    val reservedDays = remember { mutableStateListOf<Long>() }
     var selectedCampsiteIndex by remember { mutableIntStateOf(-1) }
+
+    // Loading state: distinguishes "still loading" from "not found"
+    var loading by remember { mutableStateOf(true) }
+    var lotteryFound by remember { mutableStateOf(false) }
+
+    // Reserved days (as UTC-midnight values), kept per campsite so that
+    // a booking on one campsite doesn't block the others.
+    val dayMs = 86_400_000L
+    fun utcDay(ms: Long) = ms - Math.floorMod(ms, dayMs)
+    val reservedDaysByCampsite = remember { mutableStateMapOf<String, Set<Long>>() }
+
+    val selectedCampsite = campsites.getOrNull(selectedCampsiteIndex)
+    val reservedForSelected: Set<Long> =
+        selectedCampsite?.let { reservedDaysByCampsite[it.id] } ?: emptySet()
+
+    // Picker values are UTC midnight, so format them in UTC or they show a day early in Alberta
+    val utcFormat = remember {
+        SimpleDateFormat.getDateInstance().apply { timeZone = android.icu.util.TimeZone.getTimeZone("UTC") }
+    }
 
     LaunchedEffect(Unit) {
         // Lottery needs to enter composition last otherwise user may select dates invalidated by unloaded reservations
-        val tempLottery = lotteryRepository.getWithId(lotteryId) ?: Lottery()
+        val tempLottery = lotteryRepository.getWithId(lotteryId)
 
-        for (campsiteId in tempLottery.campsiteIDs) {
-            campsiteRepository.getWithId(campsiteId)?.let { campsites.add(it) }
-            for (reservation in reservationRepository.getWhereFieldEquals("campsiteId", campsiteId)){
-                if (reservation.timeRange.start < lottery.timePeriod.end || reservation.timeRange.end > lottery.timePeriod.start) {
-                    for (day in reservation.timeRange.start..reservation.timeRange.end step 100000) {
-                        reservedDays.add(day)
-                        //Log.d("Lottery Confirmation Test", "day reserved")
+        if (tempLottery != null) {
+            for (campsiteId in tempLottery.campsiteIDs) {
+                campsiteRepository.getWithId(campsiteId)?.let { campsites.add(it) }
+
+                val days = mutableSetOf<Long>()
+                for (reservation in reservationRepository.getWhereFieldEquals("campsiteId", campsiteId)) {
+                    // Cancelled reservations free their dates up again
+                    if (reservation.status == ReservationStatus.CANCELLED_BY_ENTRANT ||
+                        reservation.status == ReservationStatus.CANCELLED_BY_OWNER
+                    ) continue
+
+                    // Only reservations that overlap the lottery's reservation period matter
+                    if (reservation.timeRange.start <= tempLottery.timePeriod.end &&
+                        reservation.timeRange.end >= tempLottery.timePeriod.start
+                    ) {
+                        var d = utcDay(reservation.timeRange.start)
+                        while (d <= reservation.timeRange.end) {
+                            days.add(d)
+                            d += dayMs
+                        }
                     }
                 }
+                reservedDaysByCampsite[campsiteId] = days
             }
+
+            selectedCampsiteIndex = 0
+            lottery = tempLottery
+            lotteryFound = true
+
+            Log.d("Lottery Confirmation Test", "IDs found: ${tempLottery.campsiteIDs.size}")
+            Log.d("Lottery Confirmation Test", "Campsites found: ${campsites.size}")
         }
-
-        selectedCampsiteIndex = 0
-        lottery = tempLottery
-
-        Log.d("Lottery Confirmation Test", "IDs found: ${tempLottery.campsiteIDs.size}")
-        Log.d("Lottery Confirmation Test", "Campsites found: ${campsites.size}")
+        loading = false
     }
 
-    val dateRangePickerState = rememberDateRangePickerState(selectableDates = object : SelectableDates{
-        override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-            //Seems to work? idk if there's time conversion weirdness and I haven't noticed
-            return utcTimeMillis < lottery.timePeriod.end && utcTimeMillis > lottery.timePeriod.start && !(utcTimeMillis in reservedDays)
+    val dateRangePickerState = rememberDateRangePickerState(
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val reserved = campsites.getOrNull(selectedCampsiteIndex)
+                    ?.let { reservedDaysByCampsite[it.id] } ?: emptySet()
+                // Inclusive bounds: the picker returns UTC midnight, which equals the
+                // period's start exactly when the first day is chosen.
+                return utcTimeMillis >= lottery.timePeriod.start &&
+                        utcTimeMillis <= lottery.timePeriod.end &&
+                        utcDay(utcTimeMillis) !in reserved
+            }
         }
-    })
+    )
 
+    // Clear the selection if it spans a reserved day, and mirror it into startDate/endDate.
+    // Also re-runs when the user switches campsite.
     LaunchedEffect(
         dateRangePickerState.selectedStartDateMillis,
-        dateRangePickerState.selectedEndDateMillis
+        dateRangePickerState.selectedEndDateMillis,
+        selectedCampsiteIndex
     ) {
-        for (reservedDay in reservedDays) {
-            if (reservedDay in
-                (dateRangePickerState.selectedStartDateMillis ?: 0)..
-                (dateRangePickerState.selectedEndDateMillis ?: 0)
-                step 100000) {
-                dateRangePickerState.setSelection(null, null)
+        val s = dateRangePickerState.selectedStartDateMillis
+        val e = dateRangePickerState.selectedEndDateMillis
+        var cleared = false
+        if (s != null && e != null) {
+            var d = utcDay(s)
+            while (d <= e) {
+                if (d in reservedForSelected) {
+                    dateRangePickerState.setSelection(null, null)
+                    cleared = true
+                    break
+                }
+                d += dayMs
             }
         }
         Log.d("Lottery Confirmation Test", "State Changed")
-        startDate = dateRangePickerState.selectedStartDateMillis ?: 0L
-        endDate = dateRangePickerState.selectedEndDateMillis ?: 0L
+        startDate = if (cleared) 0L else (dateRangePickerState.selectedStartDateMillis ?: 0L)
+        endDate = if (cleared) 0L else (dateRangePickerState.selectedEndDateMillis ?: 0L)
     }
 
-    if (System.currentTimeMillis() < lottery.bookingDeadline) {
-        Column(
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            ScreenHeader(Modifier, navController, "Confirm Reservation")
+    Column(
+        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Header is shown in every state so the user always has a back button
+        ScreenHeader(Modifier, navController, "Confirm Reservation")
 
-            if (lottery.pendingWinnerIDs.contains(currentUser.id)) {
+        when {
+            loading -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = StarsColors.OnBackground)
+                }
+            }
+
+            !lotteryFound -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "LOTTERY NOT FOUND",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 50.sp,
+                        color = StarsColors.OnBackground,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 50.sp
+                    )
+                }
+            }
+
+            // Older lotteries have no booking deadline (-1) and are treated as open.
+            lottery.bookingDeadline > 0L &&
+                    System.currentTimeMillis() >= lottery.bookingDeadline -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "BOOKING DEADLINE PAST",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 50.sp,
+                        color = StarsColors.OnBackground,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 50.sp
+                    )
+                }
+            }
+
+            !lottery.pendingWinnerIDs.contains(currentUser.id) -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "NO PENDING RESERVATION",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 50.sp,
+                        color = StarsColors.OnBackground,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 50.sp
+                    )
+                }
+            }
+
+            else -> {
                 // Campsite Selector
                 Row(
                     modifier = Modifier
@@ -189,7 +303,7 @@ fun NotificationLotteryConfirmation(
                     }
 
                     Text(
-                        campsites.getOrNull(selectedCampsiteIndex)?.title ?: "No Campsites Found",
+                        selectedCampsite?.title ?: "No Campsites Found",
                         modifier = Modifier.fillMaxWidth().weight(1.0f),
                         fontWeight = FontWeight.Bold,
                         fontSize = 30.sp,
@@ -213,7 +327,6 @@ fun NotificationLotteryConfirmation(
                                 contentColor = StarsColors.OnBackground
                             )
                         ) {
-
                             Icon(
                                 imageVector = Icons.Default.ArrowForward,
                                 contentDescription = null,
@@ -295,11 +408,8 @@ fun NotificationLotteryConfirmation(
                             onClick = {
                                 accept = true
                             },
-                            //enabled = (startDate.timeInMillis > 0 && endDate.timeInMillis > 0),
-                            enabled = (startDate > 0 && endDate > 0),
-                            shape = RoundedCornerShape(
-                                5.dp
-                            ),
+                            enabled = (startDate > 0 && endDate > 0 && selectedCampsite != null),
+                            shape = RoundedCornerShape(5.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = StarsColors.Confirm,
                                 contentColor = StarsColors.OnAccent,
@@ -315,9 +425,7 @@ fun NotificationLotteryConfirmation(
                             onClick = {
                                 decline = true
                             },
-                            shape = RoundedCornerShape(
-                                5.dp
-                            ),
+                            shape = RoundedCornerShape(5.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = StarsColors.Cancel,
                                 contentColor = StarsColors.OnAccent
@@ -357,7 +465,7 @@ fun NotificationLotteryConfirmation(
                                         ) {
                                             item {
                                                 Text(
-                                                    campsites[selectedCampsiteIndex].rules,
+                                                    selectedCampsite?.rules ?: "",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = FontWeight.Medium,
                                                 )
@@ -369,88 +477,112 @@ fun NotificationLotteryConfirmation(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
 
+                                            /*
+                                            function created from claude prompt: "fix 2"
+                                            claude opus 5.5 2026-11-29
+                                            https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+                                             */
                                             Button(
-                                                onClick = {
-                                                    if (accept) {
+                                                // Ignore extra taps while the server is answering
+                                                enabled = !submitting,
+                                                onClick = { submitting = true; scope.launch {
+                                                    val campsite = selectedCampsite
+                                                    if (accept && campsite != null) {
                                                         val reservationId =
                                                             Reservation.uniqueIdFrom(
                                                                 currentUser.id,
-                                                                campsites[selectedCampsiteIndex].id,
+                                                                campsite.id,
                                                                 EpochRange(startDate, endDate)
                                                             )
 
-                                                        lotteryRepository.addOrUpdate(
-                                                            Lottery(
-                                                                id = lottery.id,
-                                                                ownerIDs = lottery.ownerIDs,
-                                                                campsiteIDs = lottery.campsiteIDs,
-                                                                timePeriod = lottery.timePeriod,
-                                                                deadline = lottery.deadline,
-                                                                numWinners = lottery.numWinners,
-                                                                entrantIDs = lottery.entrantIDs,
-                                                                waitlistCapacity = lottery.waitlistCapacity,
-                                                                pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
-                                                                confirmedIDs = (lottery.confirmedIDs + currentUser.id)
+                                                        /*
+                                                        function created from claude prompt: "fix numbers start at this new list." + "fix 2"
+                                                        claude opus 5.5 2026-11-29
+                                                        https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+                                                         */
+                                                        // Confirm, claim the days and save the reservation in one
+                                                        // transaction, so two winners can't book the same dates
+                                                        val outcome = try {
+                                                            lotteryRepository.acceptWinAndBook(
+                                                                lottery.id,
+                                                                Reservation(
+                                                                    reservationId,
+                                                                    EpochRange(startDate, endDate),
+                                                                    ReservationStatus.ACCEPTED,
+                                                                    currentUser.id,
+                                                                    campsite.id
+                                                                )
                                                             )
-                                                        )
+                                                        } catch (e: Exception) {
+                                                            Log.e("Lottery Confirmation", "Accept failed", e)
+                                                            null
+                                                        }
 
-                                                        reservationRepository.addOrUpdate(
-                                                            Reservation(
-                                                                reservationId,
-                                                                EpochRange(startDate, endDate),
-                                                                ReservationStatus.ACCEPTED,
-                                                                currentUser.id,
-                                                                campsites[selectedCampsiteIndex].id
-                                                            )
-                                                        )
+                                                        when (outcome?.result) {
+                                                            LotteryRepository.AcceptResult.CONFIRMED -> {}
+
+                                                            LotteryRepository.AcceptResult.DATES_TAKEN -> {
+                                                                // Grey out the days someone just booked and let the
+                                                                // user pick again instead of leaving the screen
+                                                                reservedDaysByCampsite[campsite.id] =
+                                                                    (reservedDaysByCampsite[campsite.id] ?: emptySet()) +
+                                                                            outcome?.takenDays.orEmpty()
+                                                                dateRangePickerState.setSelection(null, null)
+                                                                startDate = 0L
+                                                                endDate = 0L
+                                                                accept = false
+                                                                submitting = false
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    "Some of those dates were just booked. Please pick different dates.",
+                                                                    Toast.LENGTH_LONG
+                                                                ).show()
+                                                                return@launch
+                                                            }
+
+                                                            // NOT_PENDING, or the request failed
+                                                            else -> {
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    if (outcome == null) "Couldn't confirm, please try again"
+                                                                    else "This reservation is no longer available",
+                                                                    Toast.LENGTH_LONG
+                                                                ).show()
+                                                                if (outcome == null) {
+                                                                    // Network or server error: stay so they can retry
+                                                                    submitting = false
+                                                                } else {
+                                                                    navController.popBackStack()
+                                                                }
+                                                                return@launch
+                                                            }
+                                                        }
 
                                                         // Send reservation csv
                                                         notificationRepository.sendNotification(
                                                             Notification(
                                                                 UUID.randomUUID().toString(),
                                                                 userId = currentUser.id,
-                                                                content = "Reservation made for ${campsites[selectedCampsiteIndex].title} " +
-                                                                        "from ${
-                                                                            SimpleDateFormat.getDateInstance()
-                                                                                .format(startDate)
-                                                                        } " +
-                                                                        "to ${
-                                                                            SimpleDateFormat.getDateInstance()
-                                                                                .format(endDate)
-                                                                        }",
-                                                                navDestination = "reservation csv/${
-                                                                    Uri.encode(
-                                                                        reservationId
-                                                                    )
-                                                                }",
+                                                                content = "Reservation made for ${campsite.title} " +
+                                                                        "from ${utcFormat.format(startDate)} " +
+                                                                        "to ${utcFormat.format(endDate)}",
+                                                                navDestination = "reservation csv/${Uri.encode(reservationId)}",
                                                                 senderIds = lottery.ownerIDs,
                                                             )
                                                         )
 
                                                     } else if (decline) {
-                                                        lotteryRepository.addOrUpdate(
-                                                            Lottery(
-                                                                id = lottery.id,
-                                                                ownerIDs = lottery.ownerIDs,
-                                                                campsiteIDs = lottery.campsiteIDs,
-                                                                timePeriod = lottery.timePeriod,
-                                                                deadline = lottery.deadline,
-                                                                numWinners = lottery.numWinners,
-                                                                entrantIDs = lottery.entrantIDs.filter { it != currentUser.id },
-                                                                waitlistCapacity = lottery.waitlistCapacity,
-                                                                pendingWinnerIDs = lottery.pendingWinnerIDs.filter { it != currentUser.id },
-                                                                confirmedIDs = lottery.confirmedIDs
-                                                            )
-                                                        )
-
-                                                        notificationRepository.redrawLottery(lottery.id)
+                                                        // Removes just this user, then redraws once the write is done
+                                                        try {
+                                                            lotteryRepository.declineWin(lottery.id, currentUser.id)
+                                                        } catch (e: Exception) {
+                                                            Log.e("Lottery Confirmation", "Decline failed", e)
+                                                        }
                                                     }
 
                                                     navController.popBackStack()
-                                                },
-                                                shape = RoundedCornerShape(
-                                                    5.dp
-                                                ),
+                                                } },
+                                                shape = RoundedCornerShape(5.dp),
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = StarsColors.Confirm,
                                                     contentColor = StarsColors.OnAccent
@@ -468,9 +600,7 @@ fun NotificationLotteryConfirmation(
                                                     accept = false
                                                     decline = false
                                                 },
-                                                shape = RoundedCornerShape(
-                                                    5.dp
-                                                ),
+                                                shape = RoundedCornerShape(5.dp),
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = StarsColors.Accent1,
                                                     contentColor = StarsColors.OnAccent
@@ -483,39 +613,13 @@ fun NotificationLotteryConfirmation(
                                                 Text("Cancel")
                                             }
                                         }
-
                                     }
-
                                 }
                             }
-
                         )
                     }
                 }
-            } else {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        "LOTTERY NOT FOUND",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 50.sp,
-                        color = StarsColors.OnBackground,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 50.sp
-                    )
-                }
             }
-        }
-    }
-    else {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                "BOOKING DEADLINE PAST",
-                fontWeight = FontWeight.Bold,
-                fontSize = 50.sp,
-                color = StarsColors.OnBackground,
-                textAlign = TextAlign.Center,
-                lineHeight = 50.sp
-            )
         }
     }
 }

@@ -45,8 +45,11 @@ import kotlin.collections.plus
 fun AdminViewNotifications(navController: NavController, notificationRepository: NotificationRepository, userRepository: UserRepository) {
     // Start by getting the list of notifications
     val notifications = remember { mutableStateListOf<Notification>() }
+    // false until loaded, so the screen shows a loading circle
+    var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         notifications.addAll(notificationRepository.getGlobalNotifications().sortedByDescending { it.timestamp })
+        loaded = true
     }
 
     // column to hold things and make background purple
@@ -56,6 +59,10 @@ fun AdminViewNotifications(navController: NavController, notificationRepository:
             navController = navController,
             title = "NOTIFICATIONS LOG"
         )
+
+        if (!loaded) {
+            LoadingCircle()
+        }
 
         // column for each individual user card
         LazyColumn(horizontalAlignment = Alignment.CenterHorizontally) {

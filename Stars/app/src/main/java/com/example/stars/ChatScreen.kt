@@ -139,10 +139,9 @@ fun ChatScreen(
                             msg,
                             currentTime
                         )
-                        val newChat = currentChat.addMessage(newMessage)
 
-                        // the chat will recompose when the database gets the message, so there might be some lag
-                        Databases.chatRepository.addOrUpdate(newChat)
+
+                        Databases.chatRepository.sendMessage(currentChat, newMessage)
                     }
                 }
             }

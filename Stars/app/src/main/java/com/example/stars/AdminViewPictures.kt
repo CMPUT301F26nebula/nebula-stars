@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,16 +58,27 @@ fun AdminViewPictures(navController: NavController, userRepository: UserReposito
     var campsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
 
     // watch for changes in fire base
-    LaunchedEffect(Unit) {
+    // Remove both listeners when the screen closes, otherwise every visit adds two more
+    // false until both listeners have returned their first results, so the screen shows a
+    // loading circle
+    var campsitesLoaded by remember { mutableStateOf(false) }
+    var usersLoaded by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
 
-        campsiteRepository.addListener { updated ->
+        val campsiteListener = campsiteRepository.addListener { updated ->
             campsites = updated.filterNotNull()
+            campsitesLoaded = true
         }
 
-        userRepository.addListener { updated ->
+        val userListener = userRepository.addListener { updated ->
             users = updated.filterNotNull()
+            usersLoaded = true
         }
 
+        onDispose {
+            campsiteListener.remove()
+            userListener.remove()
+        }
     }
 
 
@@ -74,6 +86,10 @@ fun AdminViewPictures(navController: NavController, userRepository: UserReposito
     Column() {
 
         ScreenHeader(navController = navController, title = "IMAGES")
+
+        if (!campsitesLoaded || !usersLoaded) {
+            LoadingCircle()
+        }
 
         Spacer(modifier = Modifier.padding(12.dp))
 
@@ -175,10 +191,14 @@ fun AdminViewCampsitePicturesRow(navController: NavController, campsite: Campsit
                         editor = true,
                         onDelete = { image ->
                             imageRepository.deleteImage(image)
-                            val newImages = campsite.imageIds.filter { it != image }
-                            val newCampsite = campsite.copy(imageIds = newImages)
-                            campsiteRepository.addOrUpdateWithId(campsite.id, newCampsite)
-
+                            /*
+                            function created from claude prompt: "fix numbers start at this new list." + "explain 7" + "fix both sides with 4"
+                            claude opus 5.5 2026-11-29
+                            https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+                             */
+                            // Remove just this id, so an image the owner added meanwhile (and the
+                            // campsite's other fields) aren't overwritten
+                            campsiteRepository.removeImage(campsite.id, image)
                         }
                     )
                 }
@@ -195,10 +215,10 @@ fun AdminViewCampsitePicturesRow(navController: NavController, campsite: Campsit
                         )
                         Button(
                             onClick = {
-                                imageRepository.deleteImage(campsite.imageIds[0])
-                                val newImages = campsite.imageIds.filter { it != campsite.imageIds[0] }
-                                val newCampsite = campsite.copy(imageIds = newImages)
-                                campsiteRepository.addOrUpdateWithId(campsite.id, newCampsite)
+                                val image = campsite.imageIds[0]
+                                imageRepository.deleteImage(image)
+                                // Remove just this id (see removeImage in CampsiteRepository)
+                                campsiteRepository.removeImage(campsite.id, image)
                             },
                             content = { Text("Delete Image",
                                 style = MaterialTheme.typography.titleLarge,

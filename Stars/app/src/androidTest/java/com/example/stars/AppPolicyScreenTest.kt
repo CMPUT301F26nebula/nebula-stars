@@ -35,6 +35,10 @@ class AppPolicyScreenTest {
             val userRepository = remember {
                 UserRepository(scope)
             }
+            // SettingsScreen now also needs a NotificationRepository
+            val notificationRepository = remember {
+                NotificationRepository(scope)
+            }
 
             NavHost(
                 navController = navController,
@@ -44,7 +48,8 @@ class AppPolicyScreenTest {
                     SettingsScreen(
                         navController,
                         user,
-                        userRepository
+                        userRepository,
+                        notificationRepository
                     )
                 }
 

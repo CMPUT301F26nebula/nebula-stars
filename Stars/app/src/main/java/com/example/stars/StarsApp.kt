@@ -199,7 +199,6 @@ fun StarsApp(notifs: Boolean = false) {
 
             ) {
                 composable("home") { HomeScreen(navController, currentUser) }
-                composable("scan qr code") { QRCodeScannerScreen(navController) }
                 composable("campsites") {
                     CampsitesScreen(
                         navController,
@@ -447,6 +446,9 @@ fun StarsApp(notifs: Boolean = false) {
                             )
                         }
                         )
+                    } else {
+                        // campsite is still loading from its listener
+                        StarsBackground(Modifier, { LoadingCircle() })
                     }
                 }
                 composable(
@@ -622,6 +624,11 @@ fun StarsApp(notifs: Boolean = false) {
 
         }
 
+        }
+    } else {
+        // The user's profile is still loading at startup
+        StarsBackground {
+            LoadingCircle()
         }
     }
 

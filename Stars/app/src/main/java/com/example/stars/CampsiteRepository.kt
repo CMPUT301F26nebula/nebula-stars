@@ -3,8 +3,11 @@ Contains repository helper class to get and store Campsite objects from firestor
  */
 package com.example.stars
 
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.util.UUID
 import kotlinx.coroutines.tasks.await
 import okhttp3.internal.notify
 
@@ -16,19 +19,91 @@ import okhttp3.internal.notify
 class CampsiteRepository(private val scope: CoroutineScope):
     AbstractUserDataRepository<Campsite>("campsites", scope, Campsite::class.java){
     
+    /*
+    function created from claude prompt: "fix numbers start at this new list." + "explain 7" + "fix both sides with 4"
+    claude opus 5.5 2026-11-29
+    https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+     */
+    /**
+     * Saves an owner's edits to [campsite]. Runs as a transaction on the server's latest copy:
+     * - only the fields the owner edits are written (title, price, capacity, description, rules,
+     *   availability, location), so ratings and reservation ids changed meanwhile are kept
+     * - images are merged: [removedImages] are taken out and [addedImages] are added to the
+     *   server's current list, so a picture an admin deleted meanwhile isn't brought back
+     * A campsite that doesn't exist yet is created whole.
+     */
+    suspend fun saveOwnerEdits(
+        campsite: Campsite,
+        addedImages: List<String>,
+        removedImages: List<String>
+    ) {
+        val doc = collection.document(campsite.id)
+        db.runTransaction { transaction ->
+            val current = transaction.get(doc).toObject(dataClass)
+            if (current == null) {
+                // New campsite: nothing on the server to overwrite
+                transaction.set(doc, campsite)
+                return@runTransaction null
+            }
+
+            val mergedImages = current.imageIds.filter { it !in removedImages } +
+                    addedImages.filter { it !in current.imageIds }
+
+            transaction.update(
+                doc,
+                mapOf(
+                    "title" to campsite.title,
+                    "price" to campsite.price,
+                    "capacity" to campsite.capacity,
+                    "description" to campsite.description,
+                    "rules" to campsite.rules,
+                    "availabilitySchedule" to campsite.availabilitySchedule.map {
+                        mapOf("start" to it.start, "end" to it.end)
+                    },
+                    "location" to mapOf(
+                        "latitude" to campsite.location.latitude,
+                        "longitude" to campsite.location.longitude
+                    ),
+                    "imageIds" to mergedImages
+                )
+            )
+            null
+        }.await()
+    }
+
+    /**
+     * Removes one image id from campsite [campsiteId] without rewriting any other field
+     */
+    fun removeImage(campsiteId: String, imageId: String) {
+        scope.launch {
+            collection.document(campsiteId)
+                .update("imageIds", FieldValue.arrayRemove(imageId))
+                .await()
+        }
+    }
+
     suspend fun removeCampsite(id: String) {
         val lotteryRepository = LotteryRepository(scope)
         val imageRepository = ImageRepository(scope)
         val notificationRepository = NotificationRepository(scope)
 
+        /*
+        function created from claude prompt: "fix numbers start at this new list." + "explain the problem in 5" + "fix it"
+        claude opus 5.5 2026-11-29
+        https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+         */
         for (lottery in lotteryRepository.getWithCampsiteId(id)) {
-            lottery.campsiteIDs = lottery.campsiteIDs.filter { it != id }
-            lotteryRepository.addOrUpdate(lottery)
-            if (lottery.campsiteIDs.isEmpty()) {
+            val remainingCampsites = lottery.campsiteIDs.filter { it != id }
+            if (remainingCampsites.isEmpty()) {
+                // No campsites left: just delete it (no write first that could race the delete)
                 lotteryRepository.removeWithId(lottery.id)
 
                 for (user in lottery.entrantIDs){
+                    // Every notification needs an id; an empty one crashed the app
+                    // (claude opus 5.5 2026-11-29, prompt: "fix 1 to 3",
+                    // https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i)
                     notificationRepository.sendNotification(Notification(
+                        UUID.randomUUID().toString(),
                         content = "All Campsites Deleted From Lottery, Lottery Deleted",
                         userId = user)
                     )
@@ -37,8 +112,13 @@ class CampsiteRepository(private val scope: CoroutineScope):
 
             }
             else {
+                // Only take this campsite out; entrant/winner lists are left alone so nothing
+                // that changed since the read is overwritten
+                runCatching { lotteryRepository.removeCampsiteFromLottery(lottery.id, id) }
+
                 for (user in lottery.entrantIDs){
                     notificationRepository.sendNotification(Notification(
+                        UUID.randomUUID().toString(),
                         content = "${getWithId(id)?.title} Deleted From Lottery",
                         navDestination = "waitlist details/${lottery.id}",
                         userId = user)
@@ -47,6 +127,38 @@ class CampsiteRepository(private val scope: CoroutineScope):
             }
         }
 
+
+        /*
+        function created from claude prompt: "look through the code again and try to find bugs." + "fix 4"
+        claude opus 5.5 2026-11-29
+        https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+         */
+        // Cancel the campsite's upcoming bookings and tell each guest, so nobody is left with an
+        // "Accepted" reservation for a campsite that no longer exists. Stays that have already
+        // finished are left alone so they stay in the guest's history.
+        val reservationRepository = ReservationRepository(scope)
+        val campsiteTitle = getWithId(id)?.title ?: "a campsite"
+        val dateFormat = pickerDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
+        val now = System.currentTimeMillis()
+        for (reservation in reservationRepository.getWhereFieldEquals("campsiteId", id)) {
+            val active = reservation.status == ReservationStatus.ACCEPTED ||
+                    reservation.status == ReservationStatus.INVITED
+            val notFinished = albertaEndOfDay(reservation.timeRange.end) >= now
+            if (!active || !notFinished) continue
+
+            // Only the status changes (the repository sends just the changed field)
+            reservationRepository.addOrUpdate(
+                reservation.copy(status = ReservationStatus.CANCELLED_BY_OWNER)
+            )
+            notificationRepository.sendNotification(Notification(
+                UUID.randomUUID().toString(),
+                userId = reservation.entrantId,
+                content = "Your reservation at $campsiteTitle from " +
+                        "${dateFormat.format(java.util.Date(reservation.timeRange.start))} to " +
+                        "${dateFormat.format(java.util.Date(reservation.timeRange.end))} " +
+                        "was cancelled because the campsite was removed"
+            ))
+        }
 
         for (imageId in getWithId(id)?.imageIds ?: emptyList()){
             imageRepository.deleteImage(imageId)
