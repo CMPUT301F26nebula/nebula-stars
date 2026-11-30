@@ -1,10 +1,12 @@
 package com.example.stars
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 
 /**
  * Generic alert for double checking that the user actually wants to do something
@@ -26,7 +28,8 @@ fun ConfirmOrDenyModal(
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Confirm)
+                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Confirm),
+                shape = RoundedCornerShape(5.dp)
             ) {
                 Text("Confirm")
             }
@@ -34,13 +37,16 @@ fun ConfirmOrDenyModal(
         dismissButton = {
             Button(
                 onClick = onCancel,
-                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Cancel)
+                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Cancel),
+                shape = RoundedCornerShape(5.dp)
             ) {
                 Text("Back")
             }
         },
         title = title,
         text = content,
-        textContentColor = StarsColors.OnSurface
+        textContentColor = StarsColors.OnSurface,
+        shape = RoundedCornerShape(10.dp)
+
     )
 }
