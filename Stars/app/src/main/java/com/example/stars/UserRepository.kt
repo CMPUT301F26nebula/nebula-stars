@@ -3,12 +3,11 @@ Contains repository helper class to get and store UserProfile objects from fires
  */
 package com.example.stars
 
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import java.util.UUID
 
 /**
  * A container of UserProfiles stored in Firestore

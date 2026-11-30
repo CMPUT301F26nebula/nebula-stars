@@ -7,9 +7,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.util.UUID
 import kotlinx.coroutines.tasks.await
-import okhttp3.internal.notify
+import java.util.UUID
 
 /**
  * A container of campsites stored in Firestore

@@ -48,7 +48,6 @@ class NotificationRepository (private val scope: CoroutineScope):
      */
     fun sendNotification(notification: Notification) {
         scope.launch {
-            // collection.document(notification.id).set(notification).await()
             addOrUpdate(notification)
             val data = mapOf(
                 "userId" to notification.userId,

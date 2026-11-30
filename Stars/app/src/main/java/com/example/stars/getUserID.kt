@@ -3,9 +3,9 @@ Handlers for user login using device ID
  */
 package com.example.stars
 
-import android.util.Log
 import android.content.Context
 import android.provider.Settings
+import android.util.Log
 import androidx.navigation.NavController
 import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging

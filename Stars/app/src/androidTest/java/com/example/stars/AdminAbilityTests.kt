@@ -16,7 +16,6 @@ class AdminAbilityTests {
 
     /**
      * test to make sure that ban both changes ban state to true and deletes all owned campsites
-     * TODO: add notification to affected user tests when notifications are implemented
      */
     @Test
     fun createOwnerCreateCampSitesBanOwner() = runTest {
@@ -46,7 +45,6 @@ class AdminAbilityTests {
 
     /**
      * test to make sure that deleting a user deletes their profile and campsites
-     * TODO: add notification to affected user tests when notifications are implemented
      */
     @Test
     fun createOwnerAndCampsiteAndDeleteOwnerProfile() = runTest {

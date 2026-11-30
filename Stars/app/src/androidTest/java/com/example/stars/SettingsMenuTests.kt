@@ -21,7 +21,6 @@ import org.junit.Test
 
 /**
  * A class for testing all the profile settings and other settings
- * TODO: create settings tests when settings exist
  */
 class SettingsMenuTests {
 

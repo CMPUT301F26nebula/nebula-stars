@@ -1,7 +1,5 @@
 /*
 Contains classes underpinning the representation of a Campsite
-
-TODO: Add fields qr codes and cancellation policy
  */
 package com.example.stars
 import com.google.firebase.firestore.Exclude

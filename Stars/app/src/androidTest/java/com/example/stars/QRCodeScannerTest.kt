@@ -8,8 +8,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 
-
-
+/**
+ * test for qr code good and bad returns
+ */
 @RunWith(AndroidJUnit4::class)
 class QRCodeScannerTest {
 

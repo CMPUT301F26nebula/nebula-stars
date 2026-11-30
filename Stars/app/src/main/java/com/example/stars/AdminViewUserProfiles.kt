@@ -132,7 +132,6 @@ fun AdminUserRow(navController: NavController, userProfile: UserProfile, userRep
         Card(
             modifier = Modifier
                 .fillMaxWidth().padding(horizontal = 16.dp),
-                //.clickable(onClick = { navController.navigate("user profile/${Uri.encode(userProfile.id)}") }),
             colors = cardColors(StarsColors.Surface)
         ) {
 

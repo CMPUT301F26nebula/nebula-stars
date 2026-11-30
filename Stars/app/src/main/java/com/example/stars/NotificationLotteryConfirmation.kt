@@ -69,7 +69,6 @@ import java.util.UUID
  * moves user from pending winners to confirmed IDs
  * creates a reservation for selected campsite and date range
  * reservation status is [ReservationStatus.ACCEPTED]
- * TODO: optionally sends owner notif?
  *
  * On decline:
  * removes user from pending winners

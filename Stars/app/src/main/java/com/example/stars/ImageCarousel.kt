@@ -78,7 +78,6 @@ fun ImageCarousel(
             horizontalAlignment = Alignment.CenterHorizontally) {
             HorizontalCenteredHeroCarousel(
                 state = carouselState,
-                //preferredItemWidth = 280.dp, // Sets target size for fully visible images
                 itemSpacing = 8.dp,
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 modifier = modifier

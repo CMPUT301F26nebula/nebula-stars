@@ -3,7 +3,6 @@ Screen to add a new campsite, or update the details for an existing one
  */
 package com.example.stars
 
-import android.R
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
@@ -152,14 +151,6 @@ fun UpdateCampsiteScreen(
     var ratingCount by remember { mutableIntStateOf(0) }
     var campsiteExists by remember(campsiteId) { mutableStateOf(false) }
 
-    //boolean flags for submit button.
-    var titleReady by remember { mutableStateOf(false) }
-    var descriptionReady by remember { mutableStateOf(false) }
-    var priceReady by remember { mutableStateOf(false) }
-    var capacityReady by remember { mutableStateOf(false) }
-    var rulesReady by remember { mutableStateOf(false) }
-    var availabilityReady by remember { mutableStateOf(false) }
-    var locationReady by remember { mutableStateOf(false) }
 
 
     // Shapes matching theme

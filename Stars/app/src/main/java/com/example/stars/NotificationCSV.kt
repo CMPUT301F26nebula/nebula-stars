@@ -139,7 +139,6 @@ fun NotificationCSV(
                     // It's just a big list of standardized file extensions I think with categories
                     arrayOf("text/csv"),
                     // This is for scanning results
-                    // TODO: Check the file is actually there and make some kind of indication?
                     null
                 )
             },

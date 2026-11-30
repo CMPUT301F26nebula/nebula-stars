@@ -1,7 +1,5 @@
 /*
 This file contains instrumented tests to use for Firebase integration and backend operations
-
-TODO: Expand campsite testing as the campsite class gets implemented further
  */
 package com.example.stars
 

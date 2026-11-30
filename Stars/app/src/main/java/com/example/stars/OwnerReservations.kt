@@ -53,7 +53,7 @@ fun OwnerReservationsCalendar(navController: NavController,
     // This whole effect is just to get the reservations on campsites the user owns
     // if we don't call it async till readd/restart the listener everytime this recomposes, which is everytime the listener fires...
     DisposableEffect(Unit) {
-        // TERRIBLY inefficient but we don't store reservations with their user so :P TODO maybe change that later
+        // TERRIBLY inefficient but we don't store reservations with their user so :P
         val listener = reservationRepository.addListener {
             calendarReady = false
 
@@ -169,7 +169,7 @@ fun OwnerReservationsList(navController: NavController,reservationRepository: Re
 
 
     DisposableEffect(Unit) {
-        // TERRIBLY inefficient but we don't store reservations with their user so :P TODO maybe change that later
+        // TERRIBLY inefficient but we don't store reservations with their user so :P
         val listener = reservationRepository.addListener {
 
 

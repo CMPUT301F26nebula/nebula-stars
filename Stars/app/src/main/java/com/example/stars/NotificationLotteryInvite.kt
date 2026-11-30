@@ -3,7 +3,6 @@ Invitation screen shown when a user is added to a lottery
  */
 package com.example.stars
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +45,6 @@ fun NotificationLotteryInvite(
 ) {
     var lottery by remember { mutableStateOf(Lottery()) }
     var confirmAccept by remember { mutableStateOf(false) }
-    var confirmDecline by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         lottery = lotteryRepository.getWithId(lotteryId) ?: Lottery()
@@ -82,7 +80,6 @@ fun NotificationLotteryInvite(
                         action = "Accept",
                         onRequest = {
                             confirmAccept = true
-                            confirmDecline = false
                         },
                         onConfirm = {
                             lotteryRepository.addOrUpdate(

@@ -306,7 +306,7 @@ fun ReservationCalendarScreen(
 
     // if we dont call it async itll readd/restart the listener everytime this recomposes, which is everytime the listener fires...
     DisposableEffect(Unit) {
-        // TERRIBLY inefficient but we dont store reservations with their user so :P TODO maybe change that later
+        // TERRIBLY inefficient but we dont store reservations with their user so :P
         val listener = reservationRepository.addListener {
             calendarReady = false
             userReservations = buildList {

@@ -6,10 +6,10 @@ import android.net.Uri
 import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.storage.storage
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import java.util.UUID
 
 /**
  * A container of ImageUploads stored in Firestore and Firebase Cloud Storage
@@ -61,7 +61,6 @@ class ImageRepository(private val scope: CoroutineScope):
             } catch (e: Exception) {
                 Log.w("ImageRepository", "Couldn't delete image file $imageId", e)
             }
-            //collection.document(imageId).delete().await()
         }
         removeWithId(imageId)
     }

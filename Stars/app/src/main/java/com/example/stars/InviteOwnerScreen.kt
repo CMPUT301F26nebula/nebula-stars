@@ -117,7 +117,6 @@ fun InviteOwnerRow(navController: NavController,
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
 
-            //Column(modifier = Modifier.height(200.dp)) {
             Column {
 
                 // Name

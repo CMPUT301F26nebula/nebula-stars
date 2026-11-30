@@ -419,7 +419,6 @@ fun StarsApp(notifs: Boolean = false) {
                                 Databases.campsiteRepository.addListenerToId(it) { maybeCamp ->
                                     if (maybeCamp == null) {
                                         // doesnt pop u back into the correct place for some reason
-                                        // TODO someone who knows more about the nav system can figure this out
                                         navController.popBackStack()
                                     } else {
                                         campsite = maybeCamp
