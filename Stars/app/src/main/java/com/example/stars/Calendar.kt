@@ -1,7 +1,12 @@
 package com.example.stars
 
+/**
+ * file for all calendar related classes
+ */
+
 import android.icu.util.Calendar
 import android.icu.util.GregorianCalendar
+import android.icu.util.TimeZone
 
 /**
  * Represents a single day in the calendar as well as any reservations that are on that day
@@ -27,9 +32,17 @@ class CalendarDay(
  *
  * @param reservation a Reservation object supplying an EpochRange
  */
+/*
+UTC reservation calendars and year-safe day comparison
+created by claude prompt: "are there any time related problems left" + "fix the calendar"
+claude opus 5.5 2026-11-29
+https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+ */
 class CalendarReservation(val reservation: Reservation) {
-    val start: GregorianCalendar = GregorianCalendar.getInstance() as GregorianCalendar
-    val end: GregorianCalendar = GregorianCalendar.getInstance() as GregorianCalendar
+    // Reservation times come from the date picker (the chosen day at midnight UTC), so read
+    // them in UTC. In the device zone (Alberta) they would land on the previous day.
+    val start = GregorianCalendar(TimeZone.getTimeZone("UTC"))
+    val end = GregorianCalendar(TimeZone.getTimeZone("UTC"))
     init {
         // set date from epoch millis
         start.timeInMillis = reservation.timeRange.start
@@ -40,12 +53,16 @@ class CalendarReservation(val reservation: Reservation) {
      * Returns true if the given day is in the reservation range
      */
     fun isDayInRange(day: GregorianCalendar): Boolean {
-        // want this to be comparing by day not by millisecond
-        return start.get(Calendar.DAY_OF_YEAR) <= day.get(Calendar.DAY_OF_YEAR) &&
-                day.get(Calendar.DAY_OF_YEAR) <= end.get(Calendar.DAY_OF_YEAR) &&
-                start.get(Calendar.YEAR) <= day.get(Calendar.YEAR) &&
-                day.get(Calendar.YEAR) <= end.get(Calendar.YEAR)
+        // Compare calendar dates (not milliseconds), with year, month and day combined into one
+        // number so ranges that cross New Year still work
+        val dayKey = dateKey(day)
+        return dateKey(start) <= dayKey && dayKey <= dateKey(end)
     }
+
+    /** yyyyMMdd as an Int, e.g. Nov 29 2026 -> 20261129, using the calendar's own time zone */
+    private fun dateKey(cal: Calendar): Int =
+        cal.get(Calendar.YEAR) * 10_000 + (cal.get(Calendar.MONTH) + 1) * 100 +
+                cal.get(Calendar.DAY_OF_MONTH)
 }
 
 // TODO maybe make this return a month manager object or something to force recompose

@@ -87,7 +87,7 @@ fun FilterDialog(
     var showMap by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    val formatter = SimpleDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
+    val formatter = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
     val keyboardController = LocalSoftwareKeyboardController.current
 
     Dialog(onDismissRequest = onDismiss) {
@@ -275,7 +275,7 @@ fun FilterDialog(
                     initialSelectedEndDateMillis = dateRange?.end,
                     selectableDates = object : SelectableDates {
                         override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                            utcTimeMillis >= System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+                            utcTimeMillis >= albertaTodayAsPickerMillis()
                     }
                 )
                 DatePickerDialog(

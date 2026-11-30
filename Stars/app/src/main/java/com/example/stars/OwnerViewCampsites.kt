@@ -49,6 +49,8 @@ fun OwnerViewCampsites(navController: NavController,
     var search by remember { mutableStateOf("") }
     var campsites by remember { mutableStateOf<List<Campsite>>(emptyList())}
     var myCampsites by remember { mutableStateOf<List<Campsite>>(emptyList())}
+    // false until loaded, so the screen shows a loading circle instead of "No campsites found"
+    var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         campsites = campsiteRepository.getAll()
 
@@ -59,6 +61,7 @@ fun OwnerViewCampsites(navController: NavController,
             }
         }
         myCampsites = myCampsitesBuild
+        loaded = true
     }
 
 
@@ -84,12 +87,14 @@ fun OwnerViewCampsites(navController: NavController,
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (myCampsites.isEmpty()) {
+            if (!loaded) {
+                LoadingCircle()
+            } else if (myCampsites.isEmpty()) {
                 Text("No campsites found", color = StarsColors.OnBackground)
             } else {
                 // List of campsites
                 LazyColumn {
-                    itemsIndexed(campsites) { index, campsite ->
+                    itemsIndexed(myCampsites) { index, campsite ->
 
                         CampsiteRow(
                             campsite = campsite,

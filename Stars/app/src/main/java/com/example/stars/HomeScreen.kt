@@ -118,12 +118,21 @@ fun HomeScreen(navController: NavController, currentUser: UserProfile) {
                 )
 
                 UserPermission.OWNER -> listOf(
-                    listOf(HomeButtonData("Add a Campsite", "uploadCampsiteButton", "upload campsite", Icons.Default.Add)),
-                    listOf(HomeButtonData("Create a Lottery", "uploadLotteryButton", "upload lottery", Icons.Default.AddCircle)),
-                    listOf(HomeButtonData("My Campsites", "ownedCampsitesButton", "owned campsites", Icons.Default.Home)),
-                    listOf(HomeButtonData("Reservation Calendar", "ownedCampsiteReservationsButton", "owner calendar", Icons.Default.DateRange)),
-                    listOf(HomeButtonData("Reservation List", "OwnedCampsiteReservationsList", "owned reservations list", Icons.Default.List)),
-                    listOf(HomeButtonData("My Lotteries", "OwnedLotteries", "owner lotteries", Icons.Default.Star)),
+                    listOf(
+                        HomeButtonData("Add a Campsite", "uploadCampsiteButton", "upload campsite", Icons.Default.Add)
+                    ),
+                    listOf(
+                        HomeButtonData("Create a Lottery", "uploadLotteryButton", "upload lottery", Icons.Default.AddCircle),
+                        HomeButtonData("My Campsites", "ownedCampsitesButton", "owned campsites", Icons.Default.Home)
+                    ),
+                    listOf(
+                        HomeButtonData("Reservation Calendar", "ownedCampsiteReservationsButton", "owner calendar", Icons.Default.DateRange),
+                        HomeButtonData("Reservation List", "OwnedCampsiteReservationsList", "owned reservations list", Icons.Default.List)
+                    ),
+                    listOf(
+                        HomeButtonData("My Lotteries", "OwnedLotteries", "owner lotteries", Icons.Default.Star),
+                        HomeButtonData("My Notifications", "owner sent notifications", "owned notifications", Icons.Default.Notifications)
+                    )
                 )
 
 

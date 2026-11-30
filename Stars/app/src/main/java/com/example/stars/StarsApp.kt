@@ -129,6 +129,7 @@ fun StarsApp(notifs: Boolean = false) {
 
     }
 
+
     /**
      * to end of launchEffect generated bty claude conversation starting at:
      * "exlpain to me what this does" followed by code
@@ -198,7 +199,6 @@ fun StarsApp(notifs: Boolean = false) {
 
             ) {
                 composable("home") { HomeScreen(navController, currentUser) }
-                composable("scan qr code") { QRCodeScannerScreen(navController) }
                 composable("campsites") {
                     CampsitesScreen(
                         navController,
@@ -215,13 +215,15 @@ fun StarsApp(notifs: Boolean = false) {
                 composable("waitlists") { WaitlistListScreen(navController,
                     lotteryRepository,
                     campsiteRepository,
-                    currentUser)
+                    currentUser,
+                    notificationRepository)
                 }
 
                 composable("owner lotteries") { OwnerViewOwnLotteries(navController,
                     lotteryRepository,
                     campsiteRepository,
-                    currentUser)
+                    currentUser,
+                    notificationRepository)
                 }
 
                 composable("reservations") {
@@ -322,6 +324,14 @@ fun StarsApp(notifs: Boolean = false) {
                         navController,
                         notificationRepository,
                         userRepository
+                    )
+                }
+                composable("owned notifications") {
+                    OwnerViewNotificationsScreen(
+                        navController,
+                        notificationRepository,
+                        userRepository,
+                        currentUser
                     )
                 }
                 composable("owned campsites") {
@@ -431,10 +441,14 @@ fun StarsApp(notifs: Boolean = false) {
                                 imageRepo = imageRepository,
                                 userRepository = userRepository,
                                 lotteryRepository = lotteryRepository,
-                                reservationRepository = reservationRepository
+                                reservationRepository = reservationRepository,
+                                notificationRepository = notificationRepository
                             )
                         }
                         )
+                    } else {
+                        // campsite is still loading from its listener
+                        StarsBackground(Modifier, { LoadingCircle() })
                     }
                 }
                 composable(
@@ -599,7 +613,8 @@ fun StarsApp(notifs: Boolean = false) {
                     lotteryID = lotteryID,
                     currentUser = currentUser,
                     campsiteRepository = campsiteRepository,
-                    lotteryRepository = lotteryRepository
+                    lotteryRepository = lotteryRepository,
+                    notificationRepository = notificationRepository
                 )}
             }
 
@@ -609,6 +624,11 @@ fun StarsApp(notifs: Boolean = false) {
 
         }
 
+        }
+    } else {
+        // The user's profile is still loading at startup
+        StarsBackground {
+            LoadingCircle()
         }
     }
 

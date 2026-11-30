@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +96,8 @@ fun CampsiteDetailsScreen(
     imageRepo: ImageRepository,
     userRepository: UserRepository,
     lotteryRepository: LotteryRepository,
-    reservationRepository: ReservationRepository
+    reservationRepository: ReservationRepository,
+    notificationRepository: NotificationRepository
 ) {
 
     // get the campsite owner
@@ -106,13 +108,25 @@ fun CampsiteDetailsScreen(
 
 
 
+    /*
+    function created from claude prompt: "fix the listener problem if it is a problem"
+    claude opus 5.5 2026-11-29
+    https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+     */
+    // Keep this campsite's lotteries up to date, and remove the listener when the screen
+    // closes. (Before, the listener only changed a local variable after it had been used, so
+    // it never updated the screen and was never removed.)
+    DisposableEffect(campsite.id) {
+        val listener = lotteryRepository.addListener { updated ->
+            lotteries = updated.filterNotNull().filter { campsite.id in it.campsiteIDs }
+        }
+
+        onDispose { listener.remove() }
+    }
+
     LaunchedEffect(campsite.id) {
 
-        var allLotteries = lotteryRepository.getAll()
-
-        lotteryRepository.addListener { updated ->
-            allLotteries = updated.filterNotNull()
-        }
+        val allLotteries = lotteryRepository.getAll()
 
         owner = userRepository.getWithId(campsite.ownerId)
 
@@ -184,6 +198,7 @@ fun CampsiteDetailsScreen(
     )
 
 
+    // show the list of lotteries that this site is in
     if (showLotteries){
         Dialog(
             onDismissRequest = { showLotteries = false },
@@ -193,7 +208,7 @@ fun CampsiteDetailsScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = StarsColors.Background
                     ),
-                    modifier = Modifier.widthIn(max = 380.dp).heightIn(max = 800.dp).padding(12.dp)
+                    modifier = Modifier.widthIn(max = 350.dp).heightIn(max = 2000.dp).padding(12.dp)
 
                 ) {
 
@@ -202,7 +217,8 @@ fun CampsiteDetailsScreen(
                         lotteries,
                         currentUser,
                         campsiteRepository,
-                        lotteryRepository
+                        lotteryRepository,
+                        notificationRepository
                     )
 
                 }
@@ -629,6 +645,20 @@ fun CampsiteDetailsScreen(
 @Composable
 fun OwnerViewUserProfiles(navController: NavController, lotteryID: String, userRepository: UserRepository, lotteryRepository: LotteryRepository){
 
+    /*
+    function created from claude prompt: "can you add a loading circle to all pages for before they are loaded."
+    claude opus 5.5 2026-11-29
+    https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+     */
+    // Load the lottery and every entrant's profile in the background (this used to block the
+    // screen with runBlocking for each one), showing a loading circle until they're all in
+    var entrants by remember(lotteryID) { mutableStateOf<List<UserProfile>>(emptyList()) }
+    var loaded by remember(lotteryID) { mutableStateOf(false) }
+    LaunchedEffect(lotteryID) {
+        val lottery = lotteryRepository.getWithId(lotteryID)
+        entrants = lottery?.entrantIDs.orEmpty().mapNotNull { userRepository.getWithId(it) }
+        loaded = true
+    }
 
     // column to hold things and make background purple
     Column(
@@ -637,23 +667,16 @@ fun OwnerViewUserProfiles(navController: NavController, lotteryID: String, userR
     ) {
         ScreenHeader(navController = navController, title = "ENTRANTS")
 
-        // get the lottery
-        val lottery = runBlocking { lotteryRepository.getWithId(lotteryID) }
-
-        // if there is a lottery (there should always be one but kotlin wanted to make sure)
-        if (lottery != null) {
-
+        if (!loaded) {
+            LoadingCircle()
+        } else {
             // column for each individual user card
             LazyColumn(horizontalAlignment = Alignment.CenterHorizontally) {
 
                 // for each entrant make a card
-                itemsIndexed(lottery.entrantIDs) { index, entrant ->
-                    val profile = runBlocking { userRepository.getWithId(entrant) }
-
-                    if (profile != null) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OwnerUserRow(profile)
-                    }
+                itemsIndexed(entrants) { index, profile ->
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OwnerUserRow(profile)
                 }
             }
         }

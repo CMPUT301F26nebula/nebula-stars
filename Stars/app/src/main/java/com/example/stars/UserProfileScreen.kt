@@ -93,6 +93,8 @@ fun UserProfileScreen(
     var ownedCampsites by remember { mutableStateOf<List<Campsite>>(emptyList<Campsite>()) }
     var reservations by remember { mutableStateOf<List<Reservation>>(emptyList<Reservation>()) }
 
+    // false until the profile and its campsites/reservations have loaded
+    var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(true) {
         userProfile = userRepository.getWithId(userID)
         userProfile?.let {
@@ -101,6 +103,7 @@ fun UserProfileScreen(
         ownedCampsites = campsiteRepository.getWithUserId(userID)
 
         reservations = reservationRepository.getWithUserId(userID)
+        loaded = true
     }
 
     Column(modifier = Modifier.fillMaxSize()){
@@ -121,6 +124,9 @@ fun UserProfileScreen(
                 .background(StarsColors.Surface),
             contentAlignment = Alignment.TopStart
         ) {
+            if (!loaded) {
+                LoadingCircle()
+            }
             if (userProfile != null) {
                 Column(
                     modifier = Modifier
