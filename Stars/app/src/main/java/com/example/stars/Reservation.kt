@@ -24,7 +24,8 @@ data class Reservation (
     val timeRange: EpochRange = EpochRange(),
     val status: ReservationStatus = ReservationStatus.INVITED,
     val entrantId: String = "",
-    val campsiteId: String = ""
+    val campsiteId: String = "",
+    val lotteryId: String = ""
 ): UniqueIdentifier {
     companion object UniqueId {
         /**

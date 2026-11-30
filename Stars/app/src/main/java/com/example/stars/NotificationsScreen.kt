@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSizeDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -60,15 +62,36 @@ import androidx.navigation.compose.rememberNavController
 @Composable
 fun NotificationsScreen(navController: NavController, currentUser: UserProfile, notificationRepository: NotificationRepository, userRepository: UserRepository) {
     // Start by getting the list of notifications
-    val notifications = remember { mutableStateListOf<Notification>() }
+    var notifications = remember { mutableStateListOf<Notification>() }
     // false until loaded, so the screen shows a loading circle instead of "No notifications found"
     var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        notifications.addAll(notificationRepository.getWithUserId(currentUser.id))
-        notifications.sortBy { it.read }
-        loaded = true
+    var deleting by remember { mutableStateOf(false) }
+    var toDelete by remember { mutableStateOf<Notification?>(null) }
+
+    LaunchedEffect(loaded) {
+        if (!loaded) {
+            notifications.clear()
+            notifications.addAll(
+                notificationRepository.getWithUserId(currentUser.id).filter { !it.deleted })
+            if (currentUser.permission == UserPermission.ADMIN) {
+                notifications.addAll(notificationRepository.getWithUserId("ADMINS"))
+            }
+            notifications.sortBy { it.read }
+            loaded = true
+        }
     }
 
+    if (toDelete != null) {
+        ConfirmOrDenyModal(
+            {
+                notificationRepository.addOrUpdate(toDelete!!.copy(deleted = true))
+                loaded = false
+                toDelete = null
+            },
+            { toDelete = null },
+            { Text(text = "Delete the Following?") }
+        ) { Text(text = toDelete!!.content) }
+    }
 
     Column(
         modifier = Modifier
@@ -81,12 +104,23 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
         ScreenHeader(
             navController = navController,
             title = "NOTIFICATIONS"
-        )
+        ) {
+            Checkbox(
+                deleting,
+                { deleting = !deleting },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = StarsColors.Confirm,
+                    uncheckedColor = StarsColors.Confirm,
+                    checkmarkColor = StarsColors.OnAccent
+                )
+            )
+        }
 
         // Content
         Column(
             modifier = Modifier
-                .padding(top = 12.dp),
+                .padding(top = 12.dp)
+                .weight(1.0f),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -107,21 +141,27 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
                     items(notifications) { notification ->
                         // Each row can send the user to another screen on click
                         // Clicking also marks as read
-                        // TODO: Make read status affect formatting
-                        NotificationRow(navController, notificationRepository, notification, userRepository)
+                        NotificationRow(navController, notificationRepository, notification, userRepository, deleting) {
+                            toDelete = it
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                     }
                 }
             }
         }
-
     }
 }
 
 @Composable
-fun NotificationRow(navController: NavController, notificationRepository: NotificationRepository, notification: Notification, userRepository: UserRepository) {
+fun NotificationRow(
+    navController: NavController,
+    notificationRepository: NotificationRepository,
+    notification: Notification,
+    userRepository: UserRepository,
+    deleting: Boolean,
+    onDelete: (Notification) -> Unit
+) {
     var collapsed by remember { mutableStateOf(notification.read) }
-
     var senders by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(notification.senderIds) {
         for (senderId in notification.senderIds) {
@@ -147,31 +187,53 @@ fun NotificationRow(navController: NavController, notificationRepository: Notifi
             }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Button(onClick = {collapsed = !collapsed},
-                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Transparent,
-                    contentColor = StarsColors.OnSurface),
-                shape = RoundedCornerShape(0.dp)) {
-                if (collapsed){
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
+            if (!deleting) {
+                //Collapse notif button
+                Button(
+                    onClick = { collapsed = !collapsed },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StarsColors.Transparent,
+                        contentColor = StarsColors.OnSurface
+                    ),
+                    shape = RoundedCornerShape(0.dp)
+                ) {
+                    if (collapsed) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-                else{
+            } else {
+                Button(
+                    onClick = { onDelete(notification) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StarsColors.Transparent,
+                        contentColor = StarsColors.OnSurface
+                    ),
+                    shape = RoundedCornerShape(0.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete ${notification.content}",
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-
             // show full details
             if (!collapsed) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(start = 50.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 50.dp),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -229,7 +291,9 @@ fun NotificationRow(navController: NavController, notificationRepository: Notifi
             // show short text and senders
             else {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 50.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 50.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
 

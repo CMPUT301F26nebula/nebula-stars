@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,7 +58,8 @@ fun ScreenHeader(
             color = StarsColors.OnSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            lineHeight = 34.sp
+            lineHeight = 34.sp,
+            textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.weight(1.0f))

@@ -57,12 +57,18 @@ fun ReservationDetails(
     otherPersonText: (String, String) -> String,
     onDelete: () -> Unit,
     action: String,
-    notificationRepository: NotificationRepository
+    notificationRepository: NotificationRepository,
+    lotteryRepository: LotteryRepository
 ) {
     // date format
     val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
     // for confirm cancel reservation button
     var confirmLeaveDialogState by remember { mutableStateOf(false) }
+    var lottery by remember { mutableStateOf(Lottery()) }
+
+    LaunchedEffect(reservation) {
+        lottery = lotteryRepository.getWithId(reservation.lotteryId) ?: Lottery()
+    }
 
     Column(
         modifier = modifier,
@@ -211,6 +217,24 @@ fun ReservationDetails(
                                 senderIds = listOf(currentUser.id),
                             )
                         )
+
+                        lotteryRepository.addOrUpdate(
+                            Lottery(
+                                id = lottery.id,
+                                ownerIDs = lottery.ownerIDs,
+                                campsiteIDs = lottery.campsiteIDs,
+                                timePeriod = lottery.timePeriod,
+                                deadline = lottery.deadline,
+                                numWinners = lottery.numWinners,
+                                entrantIDs = lottery.entrantIDs.filter { it != reservation.entrantId },
+                                waitlistCapacity = lottery.waitlistCapacity,
+                                pendingWinnerIDs = lottery.pendingWinnerIDs,
+                                confirmedIDs = lottery.confirmedIDs.filter { it != reservation.entrantId }
+                            )
+                        )
+
+                        notificationRepository.redrawLottery(reservation.lotteryId)
+
                         confirmLeaveDialogState = false
                         onDelete()
                     },
@@ -233,7 +257,8 @@ fun ReservationDetailsModal(navController: NavController,
                             onClickOtherPerson: (String, String) -> Unit,
                             otherPersonText: (String, String) -> String,
                             action: String,
-                            notificationRepository: NotificationRepository
+                            notificationRepository: NotificationRepository,
+                            lotteryRepository: LotteryRepository
 ) {
     var campsite: Campsite? by remember { mutableStateOf(null) }
     var campOwner: UserProfile? by remember { mutableStateOf(null) }
@@ -266,7 +291,8 @@ fun ReservationDetailsModal(navController: NavController,
                     otherPersonText = otherPersonText,
                     onDelete = {onClose()},
                     action = action,
-                    notificationRepository = notificationRepository
+                    notificationRepository = notificationRepository,
+                    lotteryRepository = lotteryRepository
                 )
             }
         }

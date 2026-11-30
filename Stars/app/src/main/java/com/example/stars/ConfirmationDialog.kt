@@ -2,6 +2,7 @@ package com.example.stars
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 
@@ -24,19 +25,22 @@ fun ConfirmOrDenyModal(
         onDismissRequest = onCancel,
         confirmButton = {
             Button(
-                onClick = onConfirm
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Confirm)
             ) {
                 Text("Confirm")
             }
         },
         dismissButton = {
             Button(
-                onClick = onCancel
+                onClick = onCancel,
+                colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Cancel)
             ) {
                 Text("Back")
             }
         },
         title = title,
-        text = content
+        text = content,
+        textContentColor = StarsColors.OnSurface
     )
 }

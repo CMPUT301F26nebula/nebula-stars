@@ -81,11 +81,11 @@ fun WaitlistListScreen(navController: NavController,
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
 
-    // weather or not to show filters
+    // whether or not to show filters
     var expanded by remember { mutableStateOf(false) }
 
     // the lotteries that should be shown
-    var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var selectedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
 
     // false until the listener's first result arrives, so the screen shows a loading circle
@@ -104,7 +104,7 @@ fun WaitlistListScreen(navController: NavController,
 
     // set the filter when the user hits a button
     when(filter){
-        "" -> {selectedLottries = lotteries}
+        "" -> {selectedLotteries = lotteries}
 
         "entered" -> {
             val tempSelectedList = ArrayList<Lottery>()
@@ -115,7 +115,7 @@ fun WaitlistListScreen(navController: NavController,
                 }
             }
 
-            selectedLottries = tempSelectedList
+            selectedLotteries = tempSelectedList
         }
 
         "not entered" -> {
@@ -127,7 +127,7 @@ fun WaitlistListScreen(navController: NavController,
                 }
             }
 
-            selectedLottries = tempSelectedList
+            selectedLotteries = tempSelectedList
         }
 
     }
@@ -231,7 +231,7 @@ fun WaitlistListScreen(navController: NavController,
         if (!loaded) {
             LoadingCircle()
         } else {
-            WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
+            WaitlistList(navController, selectedLotteries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
         }
     }
 
@@ -300,7 +300,7 @@ fun WaitlistRow(navController: NavController,
 
     val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
 
-    
+
     val scope = rememberCoroutineScope()
     val isFull = lottery.entrantIDs.size >= lottery.waitlistCapacity
 
@@ -425,7 +425,7 @@ fun WaitlistRow(navController: NavController,
 
                         Button(
                             onClick = {
-                                navController.navigate("edit lottery ${lottery!!.id}")
+                                navController.navigate("edit lottery ${lottery.id}")
                             },
                             modifier = Modifier.fillMaxWidth().weight(0.45f),
                             colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
@@ -453,9 +453,9 @@ fun WaitlistRow(navController: NavController,
 
 
                     Button(
-                        onClick = { navController.navigate("entrants/${lottery!!.id}") },
+                        onClick = { navController.navigate("entrants/${lottery.id}") },
                         modifier = Modifier.fillMaxWidth().weight(0.45f),
-                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                        colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                         shape = RoundedCornerShape(5.dp)
                     ) {
                         Text(
@@ -472,7 +472,6 @@ fun WaitlistRow(navController: NavController,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-
                 }
 
                 SendLotteryNotification(lottery, currentUser, notificationRepository)
@@ -484,12 +483,39 @@ fun WaitlistRow(navController: NavController,
 
 }
 
+@Composable
+fun WaitlistDetailsScreen(
+    navController: NavController,
+    lotteryID: String,
+    currentUser: UserProfile,
+    campsiteRepository: CampsiteRepository,
+    lotteryRepository: LotteryRepository,
+    notificationRepository: NotificationRepository
+) {
+    // Header and content in a Column so the content sits BELOW the header. (They used to be
+    // stacked on top of each other, and once the content could scroll it covered the header
+    // and swallowed taps on the back button.)
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(navController = navController, title = "LOTTERY")
+
+        WaitlistDetails(
+            Modifier.fillMaxSize(),
+            navController,
+            lotteryID,
+            currentUser,
+            campsiteRepository,
+            lotteryRepository,
+            notificationRepository
+        )
+    }
+}
 
 /**
  * the details screen for the waitlist. Shows all campsites with guide links
  */
 @Composable
-fun WaitlistDetails(navController: NavController,
+fun WaitlistDetails(modifier: Modifier = Modifier,
+                    navController: NavController,
                     lotteryID: String,
                     currentUser: UserProfile,
                     campsiteRepository: CampsiteRepository,
@@ -502,10 +528,10 @@ fun WaitlistDetails(navController: NavController,
 
     val simpleDateFormat = pickerDateFormat("MMM dd, yyyy", LocalLocale.current.platformLocale)
 
-    
+
     val timeTill = lottery?.let { formatDeadline(it.deadline) } ?: ""
 
-   
+
     val scope = rememberCoroutineScope()
 
     var campsitesReady by remember { mutableStateOf(false) }
@@ -546,11 +572,6 @@ fun WaitlistDetails(navController: NavController,
         campsitesReady = true
     }
 
-    // Header and content in a Column so the content sits BELOW the header. (They used to be
-    // stacked on top of each other, and once the content could scroll it covered the header
-    // and swallowed taps on the back button.)
-    Column(modifier = Modifier.fillMaxSize()) {
-    ScreenHeader(navController = navController,title = "LOTTERY")
 
     // Still loading the lottery and its campsites
     if (!campsitesReady) {
@@ -577,7 +598,7 @@ fun WaitlistDetails(navController: NavController,
 
         // imePadding raises the card above the keyboard, and verticalScroll lets it scroll
         // when the card is taller than the space left (it still centres when it fits)
-        Column(modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
+        Column(modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally) {
 
@@ -732,21 +753,73 @@ fun WaitlistDetails(navController: NavController,
                     // show owner buttons
                     if (currentUser.id in lottery!!.ownerIDs) {
 
-                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        Column (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
 
                             // edit if not closed
                             if (timeTill != "Closed") {
+                                Row (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                    Button(
+                                        onClick = {
+                                            navController.navigate("edit lottery ${lottery!!.id}")
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            "Edit Lottery",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = StarsColors.OnAccent,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            autoSize = TextAutoSize.StepBased(
+                                                minFontSize = 1.sp,
+                                                maxFontSize = 24.sp,
+                                                stepSize = 1.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
 
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.weight(0.1f))
+
+                                    Button(
+                                        onClick = {
+                                            navController.navigate("invite owner/${Uri.encode(lottery!!.id)}")
+                                        },
+                                        modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                        colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            "Invite Owner",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = StarsColors.OnAccent,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            autoSize = TextAutoSize.StepBased(
+                                                minFontSize = 1.sp,
+                                                maxFontSize = 24.sp,
+                                                stepSize = 1.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row (modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                // always view entrants
                                 Button(
-                                    onClick = {
-                                        navController.navigate("edit lottery ${lottery!!.id}")
-                                    },
+                                    onClick = { navController.navigate("entrants/${lottery!!.id}") },
                                     modifier = Modifier.fillMaxWidth().weight(0.45f),
-                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent3),
                                     shape = RoundedCornerShape(5.dp)
                                 ) {
                                     Text(
-                                        "Edit Lottery",
+                                        "View Entrants",
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = StarsColors.OnAccent,
                                         textAlign = TextAlign.Center,
@@ -757,49 +830,61 @@ fun WaitlistDetails(navController: NavController,
                                             stepSize = 1.sp
                                         ),
                                         modifier = Modifier.fillMaxWidth()
-
                                     )
                                 }
 
                                 Spacer(modifier = Modifier.weight(0.1f))
+
+                                Button(
+                                    onClick = {
+                                        lottery?.let {
+                                            lotteryRepository.redrawLottery(it.id)
+
+                                            // Closes the lottery
+                                            lotteryRepository.addOrUpdate(
+                                                Lottery(
+                                                    id = it.id,
+                                                    ownerIDs = it.ownerIDs,
+                                                    campsiteIDs = it.campsiteIDs,
+                                                    timePeriod = it.timePeriod,
+                                                    deadline = System.currentTimeMillis(),
+                                                    numWinners = it.numWinners,
+                                                    entrantIDs = it.entrantIDs,
+                                                    waitlistCapacity = it.waitlistCapacity,
+                                                    pendingWinnerIDs = it.pendingWinnerIDs,
+                                                    confirmedIDs = it.confirmedIDs
+                                                )
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().weight(0.45f),
+                                    colors = ButtonDefaults.buttonColors(StarsColors.Accent2),
+                                    shape = RoundedCornerShape(5.dp)
+                                ) {
+                                    Text(
+                                        "Force Draw Winners",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = StarsColors.OnAccent,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        autoSize = TextAutoSize.StepBased(
+                                            minFontSize = 1.sp,
+                                            maxFontSize = 24.sp,
+                                            stepSize = 1.sp
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
-
-
-
-                            // always view entrants
-                            Button(
-                                onClick = { navController.navigate("entrants/${lottery!!.id}") },
-                                modifier = Modifier.fillMaxWidth().weight(0.45f),
-                                colors = ButtonDefaults.buttonColors(StarsColors.Accent1),
-                                shape = RoundedCornerShape(5.dp)
-                            ) {
-                                Text(
-                                    "View Entrants",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = StarsColors.OnAccent,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(
-                                        minFontSize = 1.sp,
-                                        maxFontSize = 24.sp,
-                                        stepSize = 1.sp
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
                         }
 
                         SendLotteryNotification(lottery!!, currentUser, notificationRepository)
 
                     }
-
                 }
             }
         }
     }
-    }
-
 }
 
 
@@ -813,11 +898,11 @@ fun OwnerViewOwnLotteries(navController: NavController,
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
 
-    // weather or not to show filters
+    // whether to show filters
     var expanded by remember { mutableStateOf(false) }
 
     // the lotteries that should be shown
-    var selectedLottries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var selectedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
 
     // false until the listener's first result arrives, so the screen shows a loading circle
@@ -842,7 +927,7 @@ fun OwnerViewOwnLotteries(navController: NavController,
         }
     }
 
-    selectedLottries = tempSelectedList
+    selectedLotteries = tempSelectedList
 
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -854,7 +939,7 @@ fun OwnerViewOwnLotteries(navController: NavController,
         if (!loaded) {
             LoadingCircle()
         } else {
-            WaitlistList(navController, selectedLottries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
+            WaitlistList(navController, selectedLotteries, currentUser, campsiteRepository, lotteryRepository, notificationRepository)
         }
     }
 

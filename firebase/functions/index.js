@@ -79,7 +79,7 @@ exports.LotteryDraw = onSchedule("5 * * * *", async (event) => {
           navDestination: winners.includes(entrantID) 
           ? `lottery confirm/${lotteryDoc.get("id")}`
           : "", 
-          sender: lotteryDoc.get("ownerIDs"),
+          senderIds: lotteryDoc.get("ownerIDs"),
           timestamp: Date.now()
         };
 
@@ -145,7 +145,7 @@ exports.RedrawLottery = onCall(async (request) => {
         navDestination: winners.includes(entrantID) 
         ? `lottery confirm/${lotterySnap.get("id")}`
         : "", 
-        sender: lotterySnap.get("ownerIDs"),
+        senderIds: lotterySnap.get("ownerIDs"),
         timestamp: Date.now()
       };
 
@@ -172,16 +172,35 @@ exports.sendPushNotification = onCall(async (request) => {
   const userId = request.data.userId;
   const content = request.data.content;
 
-  // Fetch user snapshot
-  const userSnap = await db.collection("users").doc(userId).get();
-  const fid = userSnap.get("firebaseId");
+  if (userId != "ADMINS") {
+    // Fetch user snapshot
+    const userSnap = await db.collection("users").doc(userId).get();
+    const fid = userSnap.get("firebaseId");
 
-  // Send if user exists, allows notifications, and has a valid token
-  if (userSnap.exists && userSnap.get("notifs") && fid) {
-    await messaging.send({
-      token: fid,
-      notification: { title: "STARS Update", body: content },
-      data: {},
-    });
+    // Send if user exists, allows notifications, and has a valid token
+    if (userSnap.exists && userSnap.get("notifs") && fid) {
+      await messaging.send({
+        token: fid,
+        notification: { title: "STARS Update", body: content },
+        data: {},
+      });
+    } 
+  } else {
+    const usersRef = db.collection("users");
+    const adminsSnapshot = await usersRef.where("permission", "==", "ADMIN").get();
+
+    await Promise.all(
+      adminsSnapshot.docs.map(async (userSnap) => {
+        const fid = userSnap.get("firebaseId");
+
+        if (userSnap.exists && userSnap.get("notifs") && fid) {
+          await messaging.send({
+            token: fid,
+            notification: { title: "STARS Update", body: content },
+            data: {},
+          });
+        }
+      })
+    );
   }
 });

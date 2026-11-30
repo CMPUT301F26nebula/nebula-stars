@@ -120,6 +120,7 @@ fun SettingsScreen(navController: NavController,
                             showOwnerRemove = false
 
                             scope.launch {
+                                /*
                                 val users = userRepository.getAll()
 
                                 for (user in users.filter { it.permission == UserPermission.ADMIN }) {
@@ -133,8 +134,16 @@ fun SettingsScreen(navController: NavController,
                                         )
                                     )
                                 }
-
-
+                                */
+                                notificationRepository.sendNotification(
+                                    Notification(
+                                        UUID.randomUUID().toString(),
+                                        userId = "ADMINS",
+                                        content = "${currentUser.name} Requesting Admin Status",
+                                        navDestination = "user profile/${currentUser.id}",
+                                        senderIds = listOf(currentUser.id)
+                                    )
+                                )
                             }
 
 

@@ -3,6 +3,7 @@
  */
 package com.example.stars
 
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -231,7 +232,8 @@ fun StarsApp(notifs: Boolean = false) {
                         navController,
                         currentUser,
                         reservationRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
                 composable("messages") { MessagesScreen(navController, currentUser) }
@@ -573,7 +575,8 @@ fun StarsApp(notifs: Boolean = false) {
                         reservationRepository = reservationRepository,
                         campsiteRepository = campsiteRepository,
                         userRepository = userRepository,
-                        notificationRepository = notificationRepository
+                        notificationRepository = notificationRepository,
+                        lotteryRepository = lotteryRepository
                     )
                 }
 
@@ -584,7 +587,8 @@ fun StarsApp(notifs: Boolean = false) {
                         reservationRepository,
                         campsiteRepository,
                         userRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
 
@@ -595,7 +599,8 @@ fun StarsApp(notifs: Boolean = false) {
                         campsiteRepository,
                         currentUser,
                         userRepository,
-                        notificationRepository
+                        notificationRepository,
+                        lotteryRepository
                     )
                 }
 
@@ -608,7 +613,7 @@ fun StarsApp(notifs: Boolean = false) {
                 ){backStackEntry ->
                     val lotteryID = backStackEntry.arguments
                         ?.getString("lotteryID").orEmpty()
-                    WaitlistDetails(
+                    WaitlistDetailsScreen(
                     navController = navController,
                     lotteryID = lotteryID,
                     currentUser = currentUser,
@@ -616,6 +621,46 @@ fun StarsApp(notifs: Boolean = false) {
                     lotteryRepository = lotteryRepository,
                     notificationRepository = notificationRepository
                 )}
+
+                composable(route = "invite owner/{lotteryID}",
+                    arguments = listOf(
+                        navArgument("lotteryID") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    val lotteryID = backStackEntry.arguments
+                        ?.getString("lotteryID").orEmpty()
+                    InviteOwnerScreen(
+                        navController = navController,
+                        currentUser = currentUser,
+                        lotteryId = lotteryID,
+                        lotteryRepository = lotteryRepository,
+                        userRepository = userRepository,
+                        campsiteRepository = campsiteRepository,
+                        notificationRepository = notificationRepository,
+                        imageRepository = imageRepository
+                    )
+                }
+
+                composable(route = "notification lottery invite/{lotteryID}",
+                    arguments = listOf(
+                        navArgument("lotteryID") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    val lotteryID = backStackEntry.arguments
+                        ?.getString("lotteryID").orEmpty()
+                    NotificationLotteryInvite(
+                        navController = navController,
+                        currentUser = currentUser,
+                        lotteryId = lotteryID,
+                        lotteryRepository = lotteryRepository,
+                        campsiteRepository = campsiteRepository,
+                        notificationRepository = notificationRepository
+                    )
+                }
             }
 
                 if (!isOnline) {
