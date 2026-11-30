@@ -200,7 +200,7 @@ exports.sendPushNotification = onCall(async (request) => {
         if (userSnap.exists && userSnap.get("notifs") && fid) {
           await messaging.send({
             token: fid,
-            notification: { title: "STARS Update", body: notifContent },
+            notification: { title: "STARS Update", body: content },
             data: {},
           });
         }
