@@ -191,8 +191,6 @@ exports.sendPushNotification = onCall(async (request) => {
 
     await Promise.all(
       adminsSnapshot.docs.map(async (userSnap) => {
-        // Fetch user snapshot and send push notification if enabled
-        //const userSnap = await db.collection("users").doc(adminID).get();
         const fid = userSnap.get("firebaseId");
 
         if (userSnap.exists && userSnap.get("notifs") && fid) {
