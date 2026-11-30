@@ -267,6 +267,8 @@ class SettingsMenuTests {
         // SettingsScreen now also needs a NotificationRepository
         val notificationRepo = NotificationRepository(this)
 
+ 
+
         // set up the user
         val user = UserProfile("Unit Test", "Unit Test", "Unit@test.test", phone = "1111111111",
             listOf(), false,UserPermission.ENTRANT)
@@ -287,8 +289,10 @@ class SettingsMenuTests {
                     navigatorProvider.addNavigator(ComposeNavigator())
                 }
             }
-            NavHost(navController, startDestination = "new profile") {
-                composable("new profile") { SettingsScreen(navController, user, userRepo, notificationRepo) }
+                       NavHost(navController, startDestination = "new profile") {
+                composable("new profile") {
+                    SettingsScreen(navController, user, userRepo, notificationRepo)
+                }
                 composable("home") { }
             }
         }
