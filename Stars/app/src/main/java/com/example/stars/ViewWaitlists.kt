@@ -81,7 +81,7 @@ fun WaitlistListScreen(navController: NavController,
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
 
-    // weather or not to show filters
+    // whether or not to show filters
     var expanded by remember { mutableStateOf(false) }
 
     // the lotteries that should be shown

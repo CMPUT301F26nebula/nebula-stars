@@ -216,7 +216,7 @@ fun NotificationLotteryConfirmation(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Header is shown in every state so the user always has a back button
-        ScreenHeader(Modifier, navController, "Confirm Reservation")
+        ScreenHeader(Modifier, navController, "Confirm Reservation\n" + formatDeadline(lottery.bookingDeadline))
 
         when {
             loading -> {
