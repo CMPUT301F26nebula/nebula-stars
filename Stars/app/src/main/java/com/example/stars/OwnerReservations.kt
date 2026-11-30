@@ -240,18 +240,6 @@ fun OwnerReservationsList(navController: NavController,reservationRepository: Re
     when(filter){
         "" -> {selectedReservations = userReservations}
 
-        "Invited" -> {
-            val tempSelectedList = ArrayList<Reservation>()
-
-            for (reservation in userReservations){
-                if (reservation.status == ReservationStatus.INVITED){
-                    tempSelectedList.add(reservation)
-                }
-            }
-
-            selectedReservations = tempSelectedList
-        }
-
         "Cancelled" -> {
             val tempSelectedList = ArrayList<Reservation>()
 
@@ -375,25 +363,6 @@ fun OwnerReservationsList(navController: NavController,reservationRepository: Re
 
                                     onClick = {
                                         filter = "Invited"
-                                        expanded = false
-                                    }
-                                )
-
-                                DropdownMenuItem(text = {
-                                    Text(text = "Declined",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        autoSize = TextAutoSize.StepBased(
-                                            minFontSize = 1.sp,
-                                            maxFontSize = 14.sp,
-                                            stepSize = 1.sp
-                                        ),
-                                    )
-                                },
-
-                                    onClick = {
-                                        filter = "Declined"
                                         expanded = false
                                     }
                                 )

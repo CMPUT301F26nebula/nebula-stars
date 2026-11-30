@@ -507,7 +507,8 @@ fun WaitlistDetailsScreen(
             currentUser,
             campsiteRepository,
             lotteryRepository,
-            notificationRepository
+            notificationRepository,
+            false
         )
     }
 }
@@ -522,7 +523,8 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
                     currentUser: UserProfile,
                     campsiteRepository: CampsiteRepository,
                     lotteryRepository: LotteryRepository,
-                    notificationRepository: NotificationRepository){
+                    notificationRepository: NotificationRepository,
+                    invite: Boolean){
 
     var lottery by remember { mutableStateOf<Lottery?>(null) }
 
@@ -576,13 +578,15 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
 
 
     // Still loading the lottery and its campsites
+    // (uses the passed in modifier so a weight from the caller applies while loading too,
+    // otherwise this takes all the height and squashes anything below it)
     if (!campsitesReady) {
-        LoadingCircle()
+        LoadingCircle(modifier.fillMaxSize())
     }
 
     // Finished loading but there's no lottery: it was deleted (now or while on this screen)
     if (campsitesReady && lottery == null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 "LOTTERY NOT FOUND",
                 fontWeight = FontWeight.Bold,
@@ -713,7 +717,7 @@ fun WaitlistDetails(modifier: Modifier = Modifier,
 
 
                     // show join leave buttons if not closed
-                    if (timeTill != "Closed" && currentUser.id !in lottery!!.ownerIDs) {
+                    if (timeTill != "Closed" && currentUser.id !in lottery!!.ownerIDs && !invite) {
 
                         if (currentUser.id !in lottery!!.entrantIDs) {
                             val isFull = lottery!!.entrantIDs.size >= lottery!!.waitlistCapacity

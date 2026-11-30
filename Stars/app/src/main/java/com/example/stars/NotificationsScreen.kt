@@ -71,7 +71,7 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
         if (!loaded) {
             notifications.clear()
             notifications.addAll(
-                notificationRepository.getWithUserId(currentUser.id).filter { !it.deleted })
+                notificationRepository.getWithUserId(currentUser.id).filter { !it.deleted }.sortedByDescending { it.timestamp })
             if (currentUser.permission == UserPermission.ADMIN) {
                 notifications.addAll(notificationRepository.getWithUserId("ADMINS"))
             }
