@@ -63,59 +63,35 @@ fun NotificationLotteryInvite(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!confirmDecline) {
-                    AdminActionOnUser(
-                        confirm = confirmAccept,
-                        action = "Accept",
-                        onRequest = {
-                            confirmAccept = true
-                            confirmDecline = false
-                        },
-                        onConfirm = {
-                            // Adds as owner
-                            lotteryRepository.addOrUpdate(
-                                Lottery(
-                                    id = lotteryId,
-                                    ownerIDs = lottery.ownerIDs + currentUser.id,
-                                    campsiteIDs = lottery.campsiteIDs,
-                                    timePeriod = lottery.timePeriod,
-                                    deadline = lottery.deadline,
-                                    numWinners = lottery.numWinners,
-                                    entrantIDs = lottery.entrantIDs,
-                                    waitlistCapacity = lottery.waitlistCapacity,
-                                    pendingWinnerIDs = lottery.pendingWinnerIDs,
-                                    confirmedIDs = lottery.confirmedIDs
-                                )
+                AdminActionOnUser(
+                    confirm = confirmAccept,
+                    action = "Accept",
+                    onRequest = {
+                        confirmAccept = true
+                        confirmDecline = false
+                    },
+                    onConfirm = {
+                        // Adds as owner
+                        lotteryRepository.addOrUpdate(
+                            Lottery(
+                                id = lotteryId,
+                                ownerIDs = lottery.ownerIDs + currentUser.id,
+                                campsiteIDs = lottery.campsiteIDs,
+                                timePeriod = lottery.timePeriod,
+                                deadline = lottery.deadline,
+                                numWinners = lottery.numWinners,
+                                entrantIDs = lottery.entrantIDs,
+                                waitlistCapacity = lottery.waitlistCapacity,
+                                pendingWinnerIDs = lottery.pendingWinnerIDs,
+                                confirmedIDs = lottery.confirmedIDs
                             )
-                            confirmAccept = false
-                            navController.popBackStack()
-                        },
-                        onCancel = { confirmAccept = false },
-                        modifier = Modifier
-                    )
-                }
-
-                if (!confirmAccept && !confirmDecline) {
-                    Spacer(modifier = Modifier.size(10.dp))
-                }
-
-                if (!confirmAccept) {
-                    AdminActionOnUser(
-                        confirm = confirmDecline,
-                        action = "Decline",
-                        onRequest = {
-                            confirmDecline = true
-                            confirmAccept = false
-                        },
-                        onConfirm = {
-                            // TODO: prevent owner from changing their mind?
-                            confirmDecline = false
-                            navController.popBackStack()
-                        },
-                        onCancel = { confirmDecline = false },
-                        modifier = Modifier
-                    )
-                }
+                        )
+                        confirmAccept = false
+                        navController.popBackStack()
+                    },
+                    onCancel = { confirmAccept = false },
+                    modifier = Modifier
+                )
             }
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

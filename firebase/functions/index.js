@@ -189,12 +189,12 @@ exports.sendPushNotification = onCall(async (request) => {
     } 
   } else {
     const usersRef = db.collection("users");
-    const admins = await usersRef.where("permission", "==", "ADMIN").get().docs;
+    const adminsSnapshot = await usersRef.where("permission", "==", "ADMIN").get();
 
     await Promise.all(
-      admins.map(async (adminID) => {
+      adminsSnapshot.docs.map(async (userSnap) => {
         // Fetch user snapshot and send push notification if enabled
-        const userSnap = await db.collection("users").doc(adminID).get();
+        //const userSnap = await db.collection("users").doc(adminID).get();
         const fid = userSnap.get("firebaseId");
 
         if (userSnap.exists && userSnap.get("notifs") && fid) {
