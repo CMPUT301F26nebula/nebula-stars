@@ -1,3 +1,6 @@
+/*
+Contains a generic confirmation prompt modal
+ */
 package com.example.stars
 
 import androidx.compose.foundation.shape.RoundedCornerShape

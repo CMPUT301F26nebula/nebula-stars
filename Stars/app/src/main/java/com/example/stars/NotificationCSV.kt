@@ -1,3 +1,6 @@
+/*
+Downloader to convert a Notification object to a CSV
+ */
 package com.example.stars
 
 import android.media.MediaScannerConnection
@@ -10,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fitOutside
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +38,9 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 
 // Based on example from https://www.baeldung.com/kotlin/csv-files by Mikhail Rykov, last updated November 11, 2026
+/**
+ * Generates the CSV for a [reservation] on [campsiteName] and sends it to an output stream
+ */
 fun OutputStream.writeReservationToCsv(reservation: Reservation, campsiteName: String) {
     val writer = bufferedWriter()
     writer.write("\"Status\", \"Start\", \"End\", \"Campsite\", \"CampsiteID\"")
@@ -52,6 +57,17 @@ fun OutputStream.writeReservationToCsv(reservation: Reservation, campsiteName: S
     writer.flush()
 }
 
+/**
+ * Generates CSV of notification
+ * @param navController
+ * @param currentUser
+ * @param reservationId the reservation being notified about
+ * @param reservationRepository
+ * @param campsiteRepository
+ * @param userRepository
+ * @param notificationRepository
+ * @param lotteryRepository
+ */
 @Composable
 fun NotificationCSV(
     navController: NavController,

@@ -1,3 +1,6 @@
+/*
+Composables making up the screen containing the list of reservations
+ */
 package com.example.stars
 
 import androidx.compose.foundation.background
@@ -31,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.text.SimpleDateFormat
 import java.util.Date
 
 /**

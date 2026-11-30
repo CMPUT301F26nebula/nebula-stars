@@ -53,7 +53,11 @@ data class CampsiteSort(
 
 //used Google Search's automatic ai summary for this.
 // "how to find distance between two points on globe", "how do i implement haversine formula in kotlin" 24-11-2026
-// uses Haversine formula
+/**
+ * @param a a location
+ * @param b a location
+ * @return distance between locations in km using Haversine formula
+ */
 fun distanceKm(a: LocationCoordinates, b: LocationCoordinates): Double {
     val earthRadius = 6371.0
     val latDiff = Math.toRadians(b.latitude - a.latitude)
@@ -66,13 +70,18 @@ fun distanceKm(a: LocationCoordinates, b: LocationCoordinates): Double {
 }
 
 // date range
+/**
+ * @return All time periods [campsite] is available within [range]
+ */
 fun isAvailableFor(campsite: Campsite, range: EpochRange): Boolean {
     return campsite.availabilitySchedule.any {
         it.start <= range.start && range.end <= it.end
     }
 }
 
-// returns only the campsites that pass every active filter
+/**
+ * @return returns only the [campsites] that pass every active [filter]
+ */
 fun applyFilter(campsites: List<Campsite>, filter: CampsiteFilter): List<Campsite> {
     return campsites.filter { campsite ->
         val locationOk = filter.location == null ||
@@ -83,7 +92,9 @@ fun applyFilter(campsites: List<Campsite>, filter: CampsiteFilter): List<Campsit
     }
 }
 
-// sorts campsites
+/**
+ * @return list of [campsites] sorted according to [sort]
+ */
 fun applySort(campsites: List<Campsite>, sort: CampsiteSort): List<Campsite> {
     val field = sort.field ?: return campsites
 

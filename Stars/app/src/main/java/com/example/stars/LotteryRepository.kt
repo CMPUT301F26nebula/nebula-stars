@@ -260,28 +260,4 @@ class LotteryRepository(private val scope: CoroutineScope):
         ).await()
         redrawLottery(lotteryId)
     }
-
-    /*
-    /**
-     * Gets the Lottery from Firestore associated with the given ID
-     */
-    suspend fun getFromId(lotteryId: String): Lottery? {
-        return getFromId(lotteryId)
-    }
-
-    /**
-     * Adds or updates a [lottery] in the lotteries list
-     * If lottery.id matches an existing lottery, updates it, otherwise creates a new entry
-     */
-    fun addOrUpdate(lottery: Lottery) {
-        addOrUpdateFromId(lottery.id, lottery)
-    }
-
-    /**
-     * Deletes the lottery with ID [lotteryId] from the list of users
-     */
-    fun removeFromId(lotteryId: String) {
-        removeFromId(lotteryId)
-    }
-    */
 }

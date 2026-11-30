@@ -33,7 +33,7 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.runBlocking
 
 /**
- * For the owner to see a calendar of reservations. Mostly a copy of ReservationCalendar
+ * For the owner to see a calendar of reservations. Mostly a copy of ReservationCalendar for a higher permission level
  */
 @Composable
 fun OwnerReservationsCalendar(navController: NavController,

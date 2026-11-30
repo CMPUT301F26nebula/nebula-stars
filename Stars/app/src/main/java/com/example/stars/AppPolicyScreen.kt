@@ -1,3 +1,6 @@
+/*
+Provides composables for the app policy prompt
+ */
 package com.example.stars
 
 import android.transition.Scene
@@ -28,7 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 
-
+/**
+ * Renders the app policies and guidelines
+ * @param navController
+ */
 @Composable
 fun AppPolicyScreen(navController: NavController){
 

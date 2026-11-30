@@ -35,15 +35,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.UUID
 
 /**
  * Detailed view of a reservation, clicking on the campsite brings you there and same with the
  * owner/user.
- * Has onClickOtherPerson, otherPersonText, onDelete, and action so that it can be used for both
- * owner and user views.
+ * @param onClickOtherPerson
+ * @param otherPersonText
+ * @param onDelete
+ * @param action
+ * can be used for both owner and user views. The above parameters are empty in user view
  */
 @Composable
 fun ReservationDetails(
@@ -247,7 +249,7 @@ fun ReservationDetails(
 }
 
 /**
- * Modal dialogue showing the details of a reservation
+ * Modal dialogue showing the details of a [reservation]
  */
 @Composable
 fun ReservationDetailsModal(navController: NavController,

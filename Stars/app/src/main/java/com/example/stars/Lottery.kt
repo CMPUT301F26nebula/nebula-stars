@@ -1,3 +1,6 @@
+/*
+Contains a data class with information about a lottery
+ */
 package com.example.stars
 
 

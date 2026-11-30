@@ -1,7 +1,7 @@
 package com.example.stars
 
 /**
- * the screen were the owner can see all the notifications they have sent
+ * the screen where the owner can see all the notifications they have sent
  */
 
 import androidx.compose.foundation.layout.Column
@@ -24,8 +24,8 @@ import androidx.navigation.NavController
 
 
 /**
- * here the owner can see all the notifications they have sent it uses the admin verstion so they
- * see a lot of detail.
+ * here the [currentUser] can see all the notifications they have sent
+ * it uses the admin version so they see a lot of detail.
  */
 @Composable
 fun OwnerViewNotificationsScreen(navController: NavController, notificationRepository: NotificationRepository, userRepository: UserRepository, currentUser: UserProfile) {

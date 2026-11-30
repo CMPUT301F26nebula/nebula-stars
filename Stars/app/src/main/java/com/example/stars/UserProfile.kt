@@ -1,7 +1,5 @@
 /*
 Contains classes underpinning the user profile, including their permissions and account settings
-
-TODO: Add and implement data class for account settings
  */
 package com.example.stars
 
