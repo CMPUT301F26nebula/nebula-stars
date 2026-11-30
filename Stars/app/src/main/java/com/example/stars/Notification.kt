@@ -8,6 +8,7 @@ package com.example.stars
  * @param id the notification id for the system
  * @param userId the user ID of the recipient
  * @param read true if the user has marked the notification as read, false otherwise
+ * @param deleted whether the user is able to view the notification.
  * @param content the message within the notification
  * @param navDestination a string passed to the NavController, which navigates to that location when the notification is tapped
  * @param senderIds identifies who or what sent the notification
@@ -17,6 +18,7 @@ data class Notification (
     override val id: String = "",
     val userId: String = "",
     val read: Boolean = false,
+    val deleted: Boolean = false,
     val content: String = "",
     val navDestination: String = "",
     val senderIds: List<String> = emptyList(),

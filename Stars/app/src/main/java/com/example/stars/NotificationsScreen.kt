@@ -49,7 +49,10 @@ fun NotificationsScreen(navController: NavController, currentUser: UserProfile, 
     // Start by getting the list of notifications
     val notifications = remember { mutableStateListOf<Notification>() }
     LaunchedEffect(Unit) {
-        notifications.addAll(notificationRepository.getWithUserId(currentUser.id))
+        notifications.addAll(notificationRepository.getWithUserId(currentUser.id).filter { !it.deleted })
+        if (currentUser.permission == UserPermission.ADMIN) {
+            notifications.addAll(notificationRepository.getWithUserId("ADMINS"))
+        }
         notifications.sortBy { it.read }
     }
 

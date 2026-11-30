@@ -174,16 +174,37 @@ exports.sendPushNotification = onCall(async (request) => {
   const userId = request.data.userId;
   const content = request.data.content;
 
-  // Fetch user snapshot
-  const userSnap = await db.collection("users").doc(userId).get();
-  const fid = userSnap.get("firebaseId");
+  if (userId != "ADMINS") {
+    // Fetch user snapshot
+    const userSnap = await db.collection("users").doc(userId).get();
+    const fid = userSnap.get("firebaseId");
 
-  // Send if user exists, allows notifications, and has a valid token
-  if (userSnap.exists && userSnap.get("notifs") && fid) {
-    await messaging.send({
-      token: fid,
-      notification: { title: "STARS Update", body: content },
-      data: {},
-    });
+    // Send if user exists, allows notifications, and has a valid token
+    if (userSnap.exists && userSnap.get("notifs") && fid) {
+      await messaging.send({
+        token: fid,
+        notification: { title: "STARS Update", body: content },
+        data: {},
+      });
+    } 
+  } else {
+    const usersRef = db.collection("users");
+    const admins = await usersRef.where("permission", "==", "ADMIN").get().docs;
+
+    await Promise.all(
+      admins.map(async (adminID) => {
+        // Fetch user snapshot and send push notification if enabled
+        const userSnap = await db.collection("users").doc(adminID).get();
+        const fid = userSnap.get("firebaseId");
+
+        if (userSnap.exists && userSnap.get("notifs") && fid) {
+          await messaging.send({
+            token: fid,
+            notification: { title: "STARS Update", body: notifContent },
+            data: {},
+          });
+        }
+      })
+    );
   }
 });
