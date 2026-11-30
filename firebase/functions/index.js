@@ -70,7 +70,6 @@ exports.LotteryDraw = onSchedule("5 * * * *", async (event) => {
         const notifId = crypto.randomUUID();
         const notifContent = winners.includes(entrantID)
           ? "You won a lottery"
-          //? `You won a lottery. ${lotteryDoc.get("bookingDeadline".toString)}`
           : "You lost a lottery";
         const notifData = {
           id: notifId,
@@ -137,7 +136,6 @@ exports.RedrawLottery = onCall(async (request) => {
       const notifId = crypto.randomUUID();
       const notifContent = winners.includes(entrantID)
         ? "You won a lottery"
-        //? `You won a lottery. ${lotteryDoc.get("bookingDeadline".toString)}`
         : "You lost a lottery";
       const notifData = {
         id: notifId,
