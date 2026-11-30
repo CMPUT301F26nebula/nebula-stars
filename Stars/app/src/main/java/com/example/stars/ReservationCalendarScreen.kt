@@ -1,9 +1,11 @@
+/**
+ * Screen for user reservations
+ */
 package com.example.stars
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,22 +18,23 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,31 +62,32 @@ fun ReservationCalendarDay(
     eventColors: Map<String, Color> = emptyMap(),
     onClick: (List<Reservation>) -> Unit = {}
 ) {
-    var fg = StarsColors.White
+    var fg = StarsColors.OnSurface
     var circleColor = StarsColors.Transparent
     var modifier = Modifier
         .fillMaxSize()
-        .background(StarsColors.Purple)
-        .border(1.dp, StarsColors.White)
+        .background(StarsColors.Surface)
+        .border(1.dp, StarsColors.OnSurface.copy(alpha = 0.25f))
 
-
+    // today gets a highlight circle around the number
     if (day.isCurrent) {
-        fg = StarsColors.Purple
-        circleColor = StarsColors.White
-        modifier = modifier.background(StarsColors.White)
-    } else   if (day.isFiller) {
-        modifier = modifier.background(StarsColors.DullPurple)
+        fg = StarsColors.OnHighlight
+        circleColor = StarsColors.Highlight
+    } else if (day.isFiller) {
+        fg = StarsColors.OnBackground
+        modifier = modifier.background(StarsColors.Muted)
     }
     if (day.events.isNotEmpty()) {
+        if (!day.isCurrent) fg = StarsColors.OnAccent // today keeps its circle colors
         val colorStops = buildList {
             val stopInc = 1.0f / day.events.size
             var stop = 0.0f
             for ((id) in day.events) {
-                add(stop to (eventColors[id] ?: StarsColors.Purple))
+                add(stop to (eventColors[id] ?: StarsColors.OnSurface))
                 stop += stopInc
-                add(stop to (eventColors[id] ?: StarsColors.Purple))
+                add(stop to (eventColors[id] ?: StarsColors.OnSurface))
             }
-            add(1.0f to (eventColors[day.events.last().id] ?: StarsColors.Purple))
+            add(1.0f to (eventColors[day.events.last().id] ?: StarsColors.OnSurface))
         }.toTypedArray()
         modifier = modifier
             .background(Brush.verticalGradient(colorStops = colorStops))
@@ -92,7 +96,7 @@ fun ReservationCalendarDay(
                     onClick(day.events)
                 }
             }
-        )
+            )
     }
 
     Box(
@@ -126,7 +130,7 @@ fun ReservationCalendarDay(
 @OptIn(ExperimentalGridApi::class)
 @Composable
 fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reservation>) -> Unit = {}) {
-    val colors = listOf(StarsColors.Cyan, StarsColors.Magenta, StarsColors.Yellow)
+    val colors = listOf(StarsColors.Accent1, StarsColors.Accent2, StarsColors.Accent3)
     val dayNames = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
     // make sure reservation colour if consistent for all days
@@ -139,14 +143,21 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
     }
 
     val calendarManager by remember { mutableStateOf(CalendarManager(reservations)) }
-    // if reservations change a new calendarManager wont be created so we must update it if needed
-    calendarManager.updateReservations(reservations)
     var calendarDays by remember { mutableStateOf(calendarManager.getMonthDisplayDays().iterator()) }
     var currentMonth by remember { mutableStateOf(calendarManager.currentMonthName()) }
     var currentYear by remember { mutableIntStateOf(calendarManager.currentYear()) }
 
+    // if reservations change a new calendarManager wont be created so we must update it if needed
+    calendarManager.updateReservations(reservations)
+    val refreshCalender = {
+        calendarDays = calendarManager.getMonthDisplayDays().iterator()
+        currentMonth = calendarManager.currentMonthName()
+        currentYear = calendarManager.currentYear()
+    }
+    refreshCalender()
+
     val changeMonthButtonModifier = Modifier
-        .border(1.dp, StarsColors.White, shape = RoundedCornerShape(24.dp))
+        .border(1.dp, StarsColors.OnBackground, shape = RoundedCornerShape(24.dp))
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -161,7 +172,7 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
             Text(
                 text = currentYear.toString(),
                 fontSize = 32.sp,
-                color = StarsColors.White
+                color = StarsColors.OnBackground
             )
         }
         Row(
@@ -174,7 +185,7 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
             Text(
                 text = currentMonth,
                 fontSize = 38.sp,
-                color = StarsColors.White
+                color = StarsColors.OnBackground
             )
             Spacer(Modifier.weight(1.0f))
             // change month buttons
@@ -183,19 +194,18 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
                 onClick = {
                     calendarManager.lastMonth()
                     // force text to recompose as well
-                    calendarDays = calendarManager.getMonthDisplayDays().iterator()
-                    currentMonth = calendarManager.currentMonthName()
-                    currentYear = calendarManager.currentYear()
+                    refreshCalender()
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = StarsColors.Transparent,
-                    contentColor = StarsColors.White
+                    contentColor = StarsColors.OnBackground
                 )
             ) {
-                Text(
-                    text = "<",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = null,
+                    tint = StarsColors.OnBackground,
+                    modifier = Modifier.size(24.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -203,30 +213,29 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
                 modifier = changeMonthButtonModifier,
                 onClick = {
                     calendarManager.nextMonth()
-                    calendarDays = calendarManager.getMonthDisplayDays().iterator()
-                    currentMonth = calendarManager.currentMonthName()
-                    currentYear = calendarManager.currentYear()
+                    refreshCalender()
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = StarsColors.Transparent,
-                    contentColor = StarsColors.White
+                    contentColor = StarsColors.OnBackground
                 )
             ) {
-                Text(
-                    text = ">",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    imageVector = Icons.Default.ArrowForward,
+                    contentDescription = null,
+                    tint = StarsColors.OnBackground,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(7),
-            modifier = Modifier.background(StarsColors.White)
+            modifier = Modifier.background(StarsColors.Surface)
         ) {
             items(dayNames) { dayName ->
                 Box(
                     modifier = Modifier
-                        .background(color = StarsColors.White)
+                        .background(color = StarsColors.Surface)
                         .height(40.dp)
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center
@@ -235,7 +244,7 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
                         text = dayName,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = StarsColors.Purple
+                        color = StarsColors.OnSurface
                     )
                 }
             }
@@ -259,9 +268,9 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
                         modifier = Modifier
                             .gridItem(row = week, column = day)
                             .fillMaxSize()
-                            .background(StarsColors.White)
+                            .background(StarsColors.Surface)
                     ) {
-                        Box(modifier = Modifier.padding(1.dp).background(StarsColors.Purple)) {
+                        Box(modifier = Modifier.padding(1.dp).background(StarsColors.OnSurface)) {
                             if (calendarDays.hasNext()) {
                                 ReservationCalendarDay(
                                     calendarDays.next(),
@@ -281,55 +290,39 @@ fun ReservationCalendar(reservations: List<Reservation>, onDayClick: (List<Reser
  * Screen showing the reservations of the [currentUser]
  *
  * Displays reservations month by month and days can be clicked to view more info about the reservation
- *
- * @param autoRefresh if true, the calendar will automatically recompose when [reservationRepository] adds or deletes a reservation
  */
 @Composable
 fun ReservationCalendarScreen(
     navController: NavController,
     currentUser: UserProfile,
     reservationRepository: ReservationRepository,
-    autoRefresh: Boolean = true
+    notificationRepository: NotificationRepository,
+    lotteryRepository: LotteryRepository
 ) {
-    var userReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
+    var userReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
     var calendarReady by remember { mutableStateOf(false) }
     var selectedReservations: List<Reservation> by remember { mutableStateOf(emptyList()) }
     var selectedReservation: Reservation? by remember { mutableStateOf(null) }
 
-    LaunchedEffect(Unit) {
-        // if the user cancels a reservation then it should update the calendar
-        // wont update if a reservation is cancelled externally tho
-        // TODO? maybe let one of the subviews signal the repository that something changed if it cant find a particular reservation in the db
-        while (autoRefresh) {
-            if (calendarReady) {
-                calendarReady = false
-            }
-            userReservations = reservationRepository
-                .getUserReservations(currentUser.id)
-                .sortedBy {
-                    it.timeRange.start
+    // if we dont call it async itll readd/restart the listener everytime this recomposes, which is everytime the listener fires...
+    DisposableEffect(Unit) {
+        // TERRIBLY inefficient but we dont store reservations with their user so :P
+        val listener = reservationRepository.addListener {
+            calendarReady = false
+            userReservations = buildList {
+                for (reservation in it) {
+                    if (reservation != null && reservation.entrantId == currentUser.id) {
+                        add(reservation)
+                    }
                 }
+            }
             calendarReady = true
-            Databases.reservationRepository.waitForUpdate() // i miss pthreads...
         }
+
+        // should probably unregister the listener after we exit this screen
+        onDispose { listener.remove() }
     }
 
-    // TODO remove at some point
-    var debugDialogState by remember { mutableStateOf(false) }
-    if (debugDialogState) {
-        DebugReservationCreator(
-            onClose = {
-                debugDialogState = false
-            },
-            onConfirm = {
-                reservationRepository.addUserReservation(
-                    entrantId = currentUser.id,
-                    campsiteId = "test3",
-                    epochRange = it
-                )
-            }
-        )
-    }
 
     // if reservations overlap then the user should be able to choose which one they wanna look at
     if (selectedReservations.size > 1) {
@@ -351,10 +344,17 @@ fun ReservationCalendarScreen(
     // reservation details
     if (selectedReservation != null) {
         ReservationDetailsModal(
+            navController,
+            currentUser,
             selectedReservation!!,
             onClose = {
                 selectedReservation = null
-            }
+            },
+            onClickOtherPerson = {user, owner -> navController.navigate("user profile/${owner}")},
+            otherPersonText = {user, owner -> "Owner: $owner"},
+            action = "Leave Reservation",
+            notificationRepository = notificationRepository,
+            lotteryRepository = lotteryRepository
         )
     }
 
@@ -369,21 +369,7 @@ fun ReservationCalendarScreen(
         ScreenHeader(
             navController = navController,
             title = "RESERVATIONS"
-        ) {
-            Text(
-                text = "+ ",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = StarsColors.Purple,
-                // TODO debug, remove later
-                modifier = Modifier.combinedClickable(
-                    onClick = {},
-                    onLongClick = {
-                        debugDialogState = true
-                    }
-                )
-            )
-        }
+        )
 
         Spacer(Modifier.weight(1.0f))
 

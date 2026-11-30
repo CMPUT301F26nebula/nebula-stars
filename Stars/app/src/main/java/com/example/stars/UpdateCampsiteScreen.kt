@@ -5,6 +5,7 @@ package com.example.stars
 
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,9 +22,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -32,8 +35,10 @@ import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,17 +54,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.UUID
+
+// Helper functions provided by Gemini, https://gemini.google.com/share/d/1QlViE8pcIrwnri9vOBtLyUEivtndgQj3?usp=sharing 2026-11-27
+private const val DEFAULT_CAMPSITE_LATITUDE = 53.5461
+private const val DEFAULT_CAMPSITE_LONGITUDE = -113.49028
+
+private fun formatCoordinateText(value: Double): String {
+    return if (value == 0.0) "" else value.toString()
+}
+
+private fun isValidLatitude(lat: Double): Boolean {
+    return lat.isFinite() && lat in -90.0..90.0
+}
+
+private fun isValidLongitude(lng: Double): Boolean {
+    return lng.isFinite() && lng in -180.0..180.0
+}
 
 /**
  * Screen to update info for a new or existing campsite
@@ -80,9 +104,19 @@ fun UpdateCampsiteScreen(
     currentUser: UserProfile,
     campsiteRepo: CampsiteRepository,
     imageRepo: ImageRepository,
-    campsiteId: String = UUID.randomUUID().toString()
+    campsiteIdArg: String = ""
 ) {
-    // Set up
+    /*
+    function created from claude prompt: "can you add a loading circle to all pages for before they are loaded."
+    claude opus 5.5 2026-11-29
+    https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+     */
+    // A new campsite gets ONE random id for the life of the screen. (As a default parameter the
+    // UUID was regenerated on every recomposition, so the id changed with each keystroke and
+    // the campsite was re-fetched every time.)
+    val campsiteId = remember(campsiteIdArg) {
+        campsiteIdArg.ifEmpty { UUID.randomUUID().toString() }
+    }
     // Variables to store working copy of the campsite
     var title by remember { mutableStateOf("") }
     var price by remember { mutableDoubleStateOf(0.0) }
@@ -90,10 +124,34 @@ fun UpdateCampsiteScreen(
     var description by remember { mutableStateOf("") }
     var rules by remember { mutableStateOf("") }
     val imageIds = remember { mutableStateListOf<String>() }
+    // The images the campsite had when this screen loaded, so Submit can send only what the
+    // owner added or removed instead of overwriting the whole list
+    val originalImageIds = remember { mutableStateListOf<String>() }
     val reservations = remember { mutableStateListOf<String>() }
     val availabilitySchedule = remember { mutableStateListOf<EpochRange>() }
-    var location by remember { mutableStateOf(LocationCoordinates(0.0, 0.0)) }
+    var latInput by remember { mutableStateOf("") }
+    var lngInput by remember { mutableStateOf("") }
+
+    /*
+    location derived from the text fields (null until both are valid) written by claude prompt:
+    list of problems and solutions + "Please verify each item against my code, then help me apply what's missing."
+    claude opus 5.5 2026-11-29
+    https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+     */
+    // The text fields are the source of truth, so (0, 0) no longer means "unset" and the
+    // saved location can never disagree with what the boxes show.
+    val parsedLat = latInput.toDoubleOrNull()?.takeIf { isValidLatitude(it) }
+    val parsedLng = lngInput.toDoubleOrNull()?.takeIf { isValidLongitude(it) }
+    var location: LocationCoordinates? =
+        if (parsedLat != null && parsedLng != null) LocationCoordinates(parsedLat, parsedLng) else null
+
+    // Not editable on this screen. Only used when creating a new campsite; edits never send
+    // them (see CampsiteRepository.saveOwnerEdits), so ratings made meanwhile are kept
+    var ratingTotal by remember { mutableDoubleStateOf(0.0) }
+    var ratingCount by remember { mutableIntStateOf(0) }
     var campsiteExists by remember(campsiteId) { mutableStateOf(false) }
+
+
 
     // Shapes matching theme
     val fieldShape = RoundedCornerShape(
@@ -110,28 +168,42 @@ fun UpdateCampsiteScreen(
         bottomEnd = 10.dp
     )
 
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+
     // If a campsite exists, get its info and fill in
-    LaunchedEffect(Unit) {
-        val oldCampsite = campsiteRepo.getCampsite(campsiteId)
+    // false until we know whether this is an existing campsite (and its values are filled in),
+    // so the form doesn't appear empty and then jump
+    var campsiteLoaded by remember(campsiteId) { mutableStateOf(false) }
+    LaunchedEffect(campsiteId) {
+        val oldCampsite = campsiteRepo.getWithId(campsiteId)
         if (oldCampsite != null) {
             title = oldCampsite.title
             price = oldCampsite.price
             capacity = oldCampsite.capacity
             description = oldCampsite.description
             rules = oldCampsite.rules
+            imageIds.clear()
             imageIds.addAll(oldCampsite.imageIds)
+            originalImageIds.clear()
+            originalImageIds.addAll(oldCampsite.imageIds)
+            reservations.clear()
             reservations.addAll(oldCampsite.reservationIds)
+            availabilitySchedule.clear()
             availabilitySchedule.addAll(oldCampsite.availabilitySchedule)
-            location = oldCampsite.location
+            latInput = formatCoordinateText(oldCampsite.location.latitude)
+            lngInput = formatCoordinateText(oldCampsite.location.longitude)
+            ratingTotal = oldCampsite.ratingTotal
+            ratingCount = oldCampsite.ratingCount
         }
+        campsiteLoaded = true
     }
-    
-    // display QR code only for an existing, saved campsite
+
+    // Display QR code only for an existing, saved campsite
     LaunchedEffect(campsiteId) {
-        val savedCampsite = campsiteRepo.getCampsite(campsiteId)
+        val savedCampsite = campsiteRepo.getWithId(campsiteId)
         campsiteExists = savedCampsite != null &&
                 savedCampsite.ownerId == currentUser.id
-
     }
 
     Column(
@@ -142,16 +214,23 @@ fun UpdateCampsiteScreen(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxSize().imePadding()
         ) {
             // Header
             ScreenHeader(
-                navController = navController
+                navController = navController,
+                title = "EDIT CAMPSITE"
             )
+
+            // Show a loading circle until the campsite has loaded
+            if (!campsiteLoaded) {
+                LoadingCircle()
+                return@Column
+            }
 
             Column(
                 modifier = Modifier
-                .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Top
@@ -161,7 +240,7 @@ fun UpdateCampsiteScreen(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(StarsColors.White, shape = cardShape)
+                        .background(StarsColors.Surface, shape = cardShape)
                         .padding(16.dp)
                 ) {
                     Column(
@@ -173,7 +252,7 @@ fun UpdateCampsiteScreen(
                             text = "CAMPSITE DETAILS",
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -183,21 +262,26 @@ fun UpdateCampsiteScreen(
                             "TITLE",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
                         OutlinedTextField(
                             value = title,
                             onValueChange = { title = it },
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = StarsColors.Purple,
-                                focusedContainerColor = StarsColors.Purple,
-                                unfocusedTextColor = StarsColors.White,
-                                focusedTextColor = StarsColors.White,
-                                unfocusedLabelColor = StarsColors.White,
-                                focusedLabelColor = StarsColors.White
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.OnBackground,
+                                focusedLabelColor = StarsColors.OnBackground
                             ),
                             shape = fieldShape,
-                            modifier = Modifier.fillMaxWidth().testTag("titleInput")
+                            modifier = Modifier.fillMaxWidth().testTag("titleInput"),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = { keyboardController?.hide() }
+                            )
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -206,21 +290,21 @@ fun UpdateCampsiteScreen(
                             "DESCRIPTION",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
                         OutlinedTextField(
                             value = description,
                             onValueChange = { description = it },
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = StarsColors.Purple,
-                                focusedContainerColor = StarsColors.Purple,
-                                unfocusedTextColor = StarsColors.White,
-                                focusedTextColor = StarsColors.White,
-                                unfocusedLabelColor = StarsColors.White,
-                                focusedLabelColor = StarsColors.White
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.OnBackground,
+                                focusedLabelColor = StarsColors.OnBackground
                             ),
                             shape = fieldShape,
-                            modifier = Modifier.fillMaxWidth().testTag("descriptionInput")
+                            modifier = Modifier.fillMaxWidth().testTag("descriptionInput"),
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -229,7 +313,7 @@ fun UpdateCampsiteScreen(
                             "PRICE ($)",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
                         OutlinedTextField(
                             value = if (price == 0.0) "" else price.toString(),
@@ -241,16 +325,21 @@ fun UpdateCampsiteScreen(
                                 }
                             },
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = StarsColors.Purple,
-                                focusedContainerColor = StarsColors.Purple,
-                                unfocusedTextColor = StarsColors.White,
-                                focusedTextColor = StarsColors.White,
-                                unfocusedLabelColor = StarsColors.White,
-                                focusedLabelColor = StarsColors.White
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.OnBackground,
+                                focusedLabelColor = StarsColors.OnBackground
                             ),
                             shape = fieldShape,
                             modifier = Modifier.fillMaxWidth().testTag("priceInput"),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = { keyboardController?.hide() }
+                            ),
+                            singleLine = true
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -259,7 +348,7 @@ fun UpdateCampsiteScreen(
                             "CAPACITY",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
                         OutlinedTextField(
                             value = if (capacity == 0) "" else capacity.toString(),
@@ -271,16 +360,21 @@ fun UpdateCampsiteScreen(
                                 }
                             },
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = StarsColors.Purple,
-                                focusedContainerColor = StarsColors.Purple,
-                                unfocusedTextColor = StarsColors.White,
-                                focusedTextColor = StarsColors.White,
-                                unfocusedLabelColor = StarsColors.White,
-                                focusedLabelColor = StarsColors.White
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.OnBackground,
+                                focusedLabelColor = StarsColors.OnBackground
                             ),
                             shape = fieldShape,
                             modifier = Modifier.fillMaxWidth().testTag("capacityInput"),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = { keyboardController?.hide() }
+                            ),
+                            singleLine = true,
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -289,18 +383,18 @@ fun UpdateCampsiteScreen(
                             "RULES",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
                         OutlinedTextField(
                             value = rules,
                             onValueChange = { rules = it },
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = StarsColors.Purple,
-                                focusedContainerColor = StarsColors.Purple,
-                                unfocusedTextColor = StarsColors.White,
-                                focusedTextColor = StarsColors.White,
-                                unfocusedLabelColor = StarsColors.White,
-                                focusedLabelColor = StarsColors.White
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.OnBackground,
+                                focusedLabelColor = StarsColors.OnBackground
                             ),
                             shape = fieldShape,
                             modifier = Modifier.fillMaxWidth().testTag("rulesInput")
@@ -313,7 +407,7 @@ fun UpdateCampsiteScreen(
                             "IMAGES",
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
                         Text("Count: ${imageIds.size}", color = Color.Gray, fontSize = 14.sp)
 
@@ -337,7 +431,9 @@ fun UpdateCampsiteScreen(
                             editor = true,
                             onDelete = { id ->
                                 imageIds.remove(id)
-                                imageRepo.deleteImage(id)
+                                if (id !in originalImageIds) {
+                                    imageRepo.deleteImage(id)
+                                }
                             }
                         )
 
@@ -349,7 +445,7 @@ fun UpdateCampsiteScreen(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
-                            colors = ButtonDefaults.buttonColors(StarsColors.Cyan),
+                            colors = ButtonDefaults.buttonColors(StarsColors.Accent1, StarsColors.OnAccent),
                             shape = buttonShape,
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
@@ -363,35 +459,59 @@ fun UpdateCampsiteScreen(
                             "AVAILABILITY",
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
 
-                        val formatter =
-                            SimpleDateFormat("yyyy-MM-dd", LocalLocale.current.platformLocale)
+                        val formatter = pickerDateFormat(
+                            "MMM dd, yyyy",
+                            LocalLocale.current.platformLocale
+                        )
 
-                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        // Display list of selected date ranges
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
                             availabilitySchedule.forEach { dateRange ->
-                                Text(
-                                    "• Start: ${formatter.format(Date(dateRange.start))} | End: ${
-                                        formatter.format(
-                                            Date(dateRange.end)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${formatter.format(Date(dateRange.start))} - " +
+                                                "${formatter.format(Date(dateRange.end))}",
+                                        color = StarsColors.OnSurface,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Button(
+                                        modifier = Modifier.width(IntrinsicSize.Min),
+                                        onClick = {
+                                            availabilitySchedule.remove(dateRange)
+                                        },
+                                        shape = RoundedCornerShape(5.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Accent2)
+                                    ) {
+                                        Text(
+                                            text = "X",
+                                            fontWeight = FontWeight.Bold,
                                         )
-                                    }",
-                                    color = StarsColors.Purple,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                    }
+                                }
                             }
                         }
 
                         var newStart by remember { mutableLongStateOf(0L) }
                         var newEnd by remember { mutableLongStateOf(0L) }
                         val dateRangePickerState = rememberDateRangePickerState(
-                            initialDisplayMode = DisplayMode.Input,
+                            initialDisplayMode = DisplayMode.Picker,
                             selectableDates = object : SelectableDates {
                                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                                     if (utcTimeMillis <= System.currentTimeMillis()) return false
-                                    for (currentRange in availabilitySchedule) {
-                                        if (utcTimeMillis > currentRange.start && utcTimeMillis < currentRange.end) {
+                                    for ((start, end) in availabilitySchedule) {
+                                        if (utcTimeMillis in start..end) {
                                             return false
                                         }
                                     }
@@ -400,33 +520,115 @@ fun UpdateCampsiteScreen(
                             }
                         )
 
-                        DateRangePicker(
-                            state = dateRangePickerState,
-                            title = {
-                                Text(
-                                    text = "Select availability dates",
-                                    modifier = Modifier.padding(12.dp),
-                                    color = StarsColors.Purple,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
-                            showModeToggle = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        var dateRangeDialogState by remember { mutableStateOf(false) }
+                        val closeDialog = {
+                            newStart = 0L
+                            newEnd = 0L
+                            dateRangePickerState.setSelection(null, null)
+                            dateRangeDialogState = false
+                        }
+                        if (dateRangeDialogState) {
+                            Dialog(
+                                onDismissRequest = closeDialog
+                            ) {
+                                val dialogHeight = when (dateRangePickerState.displayMode) {
+                                    DisplayMode.Picker -> 600.dp
+                                    else -> 300.dp
+                                }
+                                Scaffold(
+                                    modifier = Modifier
+                                        .background(StarsColors.Transparent)
+                                        .height(dialogHeight),
+                                    bottomBar = {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceEvenly
+                                        ) {
+                                            TextButton(
+                                                onClick = closeDialog
+                                            ) {
+                                                Text("Cancel", fontSize = 18.sp)
+                                            }
+                                            Button(
+                                                onClick = {
+                                                    newStart =
+                                                        dateRangePickerState.selectedStartDateMillis
+                                                            ?: 0L
+                                                    newEnd =
+                                                        dateRangePickerState.selectedEndDateMillis ?: 0L
+                                                    if (newStart > 0L && newEnd > 0L) {
+                                                        val toRemove = mutableListOf<EpochRange>()
+                                                        for (range in availabilitySchedule) {
+                                                            if (newStart < range.start && range.end < newEnd) {
+                                                                toRemove.add(range)
+                                                            }
+                                                        }
+                                                        availabilitySchedule.add(
+                                                            EpochRange(
+                                                                newStart,
+                                                                newEnd
+                                                            )
+                                                        )
+                                                        availabilitySchedule.removeAll(toRemove)
+                                                        availabilitySchedule.sortWith { a, b ->
+                                                            if (a.start == b.start) {
+                                                                if (a.end == b.end) {
+                                                                    return@sortWith 0
+                                                                }
+                                                                return@sortWith (a.end - b.end).toInt()
+                                                            }
+                                                            (a.start - b.start).toInt()
+                                                        }
+                                                        closeDialog()
+                                                    }
+                                                }
+                                            ) {
+                                                Text("Add", fontSize = 18.sp)
+                                            }
+                                        }
+                                    }
+                                ) { innerPadding ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(innerPadding),
+                                        verticalArrangement = Arrangement.Center,
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        DateRangePicker(
+                                            state = dateRangePickerState,
+                                            title = {
+                                                Text(
+                                                    text = "Select availability dates",
+                                                    modifier = Modifier.padding(12.dp),
+                                                    color = StarsColors.OnSurface,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            },
+                                            showModeToggle = true,
+                                            // Scaled down to fit the dialog so the Saturday column isn't clipped
+                                            // (claude opus 5.5 2026-11-29, prompt: "the updatecampsiteScreena
+                                            // availability date picker has the saturday numbers half cut off.",
+                                            // https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i)
+                                            modifier = Modifier.scaleToFitWidth(360.dp),
+                                            focusRequester = null
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        // Opens date picker dialog
                         Button(
                             onClick = {
-                                newStart = dateRangePickerState.selectedStartDateMillis ?: 0L
-                                newEnd = dateRangePickerState.selectedEndDateMillis ?: 0L
-                                if (newStart > 0L && newEnd > 0L) {
-                                    availabilitySchedule.add(EpochRange(newStart, newEnd))
-                                    newStart = 0L
-                                    newEnd = 0L
-                                }
+                                dateRangeDialogState = true
                             },
-                            colors = ButtonDefaults.buttonColors(StarsColors.Cyan),
+                            colors = ButtonDefaults.buttonColors(StarsColors.Accent1, StarsColors.OnAccent),
                             shape = buttonShape,
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
@@ -437,31 +639,102 @@ fun UpdateCampsiteScreen(
 
                         // Geolocation Section
                         Text(
-                            "LOCATION",
+                            "Latitude",
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            color = StarsColors.Purple
+                            color = StarsColors.OnSurface
                         )
-                        Text("Lat: ${location.latitude}", color = Color.Gray, fontSize = 14.sp)
-                        Text("Lng: ${location.longitude}", color = Color.Gray, fontSize = 14.sp)
+                        OutlinedTextField(
+                            value = latInput,
+                            onValueChange = { newValue ->
+                                if (newValue.all { it.isDigit() || it == '.' || it == '-' }) {
+                                    latInput = newValue
+                                }
+                            },
+                            isError = latInput.isNotEmpty() && parsedLat == null,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.OnBackground,
+                                focusedLabelColor = StarsColors.OnBackground
+                            ),
+                            shape = fieldShape,
+                            modifier = Modifier.fillMaxWidth().testTag("latitudeInput"),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = { keyboardController?.hide() }
+                            ),
+                            singleLine = true,
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            "Longitude",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StarsColors.OnSurface
+                        )
+                        OutlinedTextField(
+                            value = lngInput,
+                            onValueChange = { newValue ->
+                                if (newValue.all { it.isDigit() || it == '.' || it == '-' }) {
+                                    lngInput = newValue
+                                }
+                            },
+                            isError = lngInput.isNotEmpty() && parsedLng == null,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = StarsColors.OnSurface,
+                                focusedContainerColor = StarsColors.OnSurface,
+                                unfocusedTextColor = StarsColors.OnBackground,
+                                focusedTextColor = StarsColors.OnBackground,
+                                unfocusedLabelColor = StarsColors.OnBackground,
+                                focusedLabelColor = StarsColors.OnBackground
+                            ),
+                            shape = fieldShape,
+                            modifier = Modifier.fillMaxWidth().testTag("longitudeInput"),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = { keyboardController?.hide() }
+                            ),
+                            singleLine = true
+                        )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
                         OpenStreetLocationPicker(
-                            initialLatitude = if (location.latitude != 0.0) location.latitude else 53.5344,
-                            initialLongitude = if (location.longitude != 0.0) location.longitude else 113.4903,
-                            onLocationConfirmed = { result -> location = result }
+                            /*
+                            claude prompt: "lines 684 and 685 have errors"
+                            claude opus 5.5 2026-11-29
+                            https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+                             */
+                            initialLatitude = location?.latitude ?: DEFAULT_CAMPSITE_LATITUDE,
+                            initialLongitude = location?.longitude ?: DEFAULT_CAMPSITE_LONGITUDE,
+                            onLocationConfirmed = { result ->
+                                // location is derived from these, so setting the text is enough
+                                latInput = result.latitude.toString()
+                                lngInput = result.longitude.toString()
+                            }
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // changed this because this now ensures the button is only displayed to the campsites owner
                         if (campsiteExists) {
                             Button(
                                 onClick = {
                                     navController.navigate("qr code/$campsiteId")
                                 },
-                                modifier = Modifier.testTag("viewQRCodeButton")
+                                modifier = Modifier.testTag("viewQRCodeButton").fillMaxWidth().height(48.dp),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent3, StarsColors.OnAccent),
+                                shape = buttonShape,
                             ) {
                                 Text("View QR Code")
                             }
@@ -470,32 +743,67 @@ fun UpdateCampsiteScreen(
                         Spacer(modifier = Modifier.height(24.dp))
 
                         // Submission Button
+                        /*
+                        function created from claude prompt: "fix numbers start at this new list." + "explain 7" + "fix both sides with 4"
+                        claude opus 5.5 2026-11-29
+                        https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+                         */
                         Button(
                             onClick = {
-                                campsiteRepo.addOrUpdateCampsite(
-                                    Campsite(
-                                        id = campsiteId,
-                                        title = title,
-                                        price = price,
-                                        capacity = capacity,
-                                        description = description,
-                                        rules = rules,
-                                        ownerId = currentUser.id,
-                                        imageIds = imageIds.toList(),
-                                        reservationIds = reservations.toList(),
-                                        availabilitySchedule = availabilitySchedule.toList(),
-                                        location = location
+                                scope.launch {
+                                    val savedLocation = location ?: return@launch
+                                    val removedImages = originalImageIds.filter { it !in imageIds }
+                                    // Only the owner's changes are written for an existing campsite;
+                                    // ratings, reservations and images changed by others are kept
+                                    val saved = try { campsiteRepo.saveOwnerEdits(
+                                        Campsite(
+                                            id = campsiteId,
+                                            title = title,
+                                            price = price,
+                                            capacity = capacity,
+                                            description = description,
+                                            rules = rules,
+                                            ownerId = currentUser.id,
+                                            imageIds = imageIds.toList(),
+                                            reservationIds = reservations.toList(),
+                                            availabilitySchedule = availabilitySchedule.toList(),
+                                            location = savedLocation,
+                                            ratingTotal = ratingTotal,
+                                            ratingCount = ratingCount
+                                        ),
+                                        addedImages = imageIds.filter { it !in originalImageIds },
+                                        removedImages = removedImages
                                     )
-                                )
-                                Log.d("Campsite Update Submission", "Campsite Uploaded")
-                                navController.popBackStack()
+                                        true
+                                    } catch (e: Exception) {
+                                        Log.e("Campsite Update Submission", "Save failed", e)
+                                        false
+                                    }
+                                    if (saved) {
+                                        // The campsite no longer lists these, so their files can go now
+                                        for (id in removedImages) {
+                                            imageRepo.deleteImage(id)
+                                        }
+                                        Log.d("Campsite Update Submission", "Campsite Uploaded")
+                                        navController.popBackStack()
+                                    } else {
+                                        // Stay on the screen so the owner can try again
+                                        Toast.makeText(
+                                            context,
+                                            "Couldn't save the campsite, please try again",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
                             },
-                            colors = ButtonDefaults.buttonColors(StarsColors.Cyan),
+                            colors = ButtonDefaults.buttonColors(StarsColors.Accent1, StarsColors.OnAccent),
                             shape = buttonShape,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .size(height = 50.dp, width = 300.dp)
-                                .testTag("submitCampsite")
+                                .testTag("submitCampsite"),
+                            enabled = title.isNotEmpty() && description.isNotEmpty() && capacity >= 1 && rules.isNotEmpty() &&
+                            availabilitySchedule.isNotEmpty() && location != null
                         ) {
                             Text("Submit", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         }

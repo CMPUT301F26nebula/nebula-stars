@@ -3,33 +3,22 @@ Contains repository helper class to get and store ImageUpload objects from fires
  */
 package com.example.stars
 import android.net.Uri
+import android.util.Log
 import com.google.firebase.Firebase
-import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.storage
-import java.util.UUID
-import androidx.compose.runtime.mutableStateListOf
-import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
+import java.util.UUID
 
 /**
  * A container of ImageUploads stored in Firestore and Firebase Cloud Storage
  *
  * @param scope the global coroutine scope used to run basic database operations
  */
-class ImageRepository(private val scope: CoroutineScope) {
+class ImageRepository(private val scope: CoroutineScope):
+    AbstractRepository<ImageUpload>("images", scope, ImageUpload::class.java) {
     private val storageRef = Firebase.storage.reference
-    private val db = Firebase.firestore
-    private val imageListRef = db.collection("images")
-
-    /**
-     * Gets the ImageUpload from Firestore associate with the given ID
-     */
-    suspend fun getImage(imageId: String): ImageUpload? {
-        return imageListRef.document(imageId).get().await().toObject(ImageUpload::class.java)
-    }
 
     /**
      * Uploads an image to Firebase Cloud Storage and adds a reference in Firestore
@@ -50,7 +39,7 @@ class ImageRepository(private val scope: CoroutineScope) {
         val downloadUrl = imageRef.downloadUrl.await().toString()
 
         // At this point we know the upload succeeded so we can create our Firestore reference
-        imageListRef.document(imageId).set(ImageUpload(imageId, downloadUrl)).await()
+        addOrUpdateWithId(imageId, ImageUpload(imageId, downloadUrl))
 
         return imageId
     }
@@ -60,9 +49,20 @@ class ImageRepository(private val scope: CoroutineScope) {
      */
     fun deleteImage(imageId: String) {
         scope.launch {
-            storageRef.child("images/$imageId.jpg").delete().await()
-            imageListRef.document(imageId).delete().await()
+            /*
+            function created from claude prompt: "ignore 11 to 13, fix the image deletion problem"
+            claude opus 5.5 2026-11-29
+            https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i
+             */
+            // The file may already be gone (e.g. an admin deleted it); an uncaught error here
+            // would crash the app, so just log it
+            try {
+                storageRef.child("images/$imageId.jpg").delete().await()
+            } catch (e: Exception) {
+                Log.w("ImageRepository", "Couldn't delete image file $imageId", e)
+            }
         }
+        removeWithId(imageId)
     }
 
     /**
@@ -70,7 +70,7 @@ class ImageRepository(private val scope: CoroutineScope) {
      * @return the download URI if the image ID is valid, or null otherwise
      */
     suspend fun getImageUri(imageId: String): String? {
-        val match: ImageUpload? = getImage(imageId)
+        val match: ImageUpload? = getWithId(imageId)
         if (match != null)
             return match.downloadUrl
         return null

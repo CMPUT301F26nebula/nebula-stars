@@ -1,0 +1,185 @@
+/*
+Contains prompts for owners to invite new owners to lotteries
+ */
+package com.example.stars
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults.cardColors
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.navigation.NavController
+import java.util.UUID
+
+/**
+ * A screen that opens from a lottery, allowing the owner to invite other owner's to own the lottery
+ * Shows a list of all users
+ */
+@Composable
+fun InviteOwnerScreen(
+    navController: NavController,
+    currentUser: UserProfile,
+    lotteryId: String,
+    lotteryRepository: LotteryRepository,
+    userRepository: UserRepository,
+    campsiteRepository: CampsiteRepository,
+    notificationRepository: NotificationRepository,
+    imageRepository: ImageRepository){
+
+    var owners by remember { mutableStateOf<List<UserProfile>>(emptyList()) }
+    var lottery by remember { mutableStateOf(Lottery()) }
+
+    /*
+    different code simplified by claude prompt: "how do I fix out of order updates"
+    claude sonnet 5.5 2026-11-23
+    https://claude.ai/share/c67ca8f5-33e2-4715-a58d-36c88dbbfe32
+     */
+    LaunchedEffect(Unit) {
+        lottery = lotteryRepository.getWithId(lotteryId) ?: Lottery()
+        userRepository.getAll().forEach {
+            if (it.permission >= UserPermission.OWNER) {
+                owners += it
+            }
+        }
+    }
+
+    // column to hold things and make background purple
+    Column(modifier = Modifier.fillMaxSize()) {
+
+        ScreenHeader(
+            navController = navController,
+            title = "Campsite Owners"
+        )
+
+        // column for each individual user card
+        LazyColumn(horizontalAlignment = Alignment.CenterHorizontally) {
+
+            items(owners) { owner ->
+                if (owner != currentUser) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    InviteOwnerRow(navController, currentUser, owner, lottery, campsiteRepository, notificationRepository, imageRepository)
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * this screen shows all the users that exist, their name, email, phone, and permission level,
+ * and offers ban owner and delete user options
+ */
+@Composable
+fun InviteOwnerRow(navController: NavController,
+                   currentUser: UserProfile,
+                   userProfile: UserProfile,
+                   lottery: Lottery,
+                   campsiteRepository: CampsiteRepository,
+                   notificationRepository: NotificationRepository,
+                   imageRepository: ImageRepository){
+    var confirmInvite by remember { mutableStateOf(false) }
+    var pfpUri: Uri? by remember { mutableStateOf(null) }
+    var ownedCampsites by remember { mutableStateOf(emptyList<Campsite>()) }
+
+    LaunchedEffect(userProfile) {
+        pfpUri = Databases.imageRepository.getImageUri(userProfile.profilePic)?.toUri()
+        ownedCampsites = campsiteRepository.getWithUserId(userProfile.id)
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth().padding(horizontal = 16.dp),
+        colors = cardColors(StarsColors.Surface)
+    ) {
+
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+
+            Column {
+
+                // Name
+                NameTag(
+                    name = userProfile.name,
+                    id = Uri.encode(userProfile.id),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    text = userProfile.email,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                // used for phone number formating
+                val nanpVisualTransformation = NanpVisualTransformation()
+
+
+                // phone number
+                Text(
+                    text = nanpVisualTransformation.filter(AnnotatedString(userProfile.phone)).text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            UserProfilePicture(
+                pfpUri,
+                100.dp,
+                userProfile.name
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        ) {
+
+            AdminActionOnUser(
+                confirmInvite,
+                "Invite as Owner",
+                onRequest = {
+                    confirmInvite = true
+                },
+                onConfirm = {
+                    notificationRepository.sendNotification(
+                        Notification(
+                            UUID.randomUUID().toString(),
+                            userId = userProfile.id,
+                            content = "${currentUser.name} invited you to a lottery",
+                            navDestination = "notification lottery invite/${Uri.encode(lottery.id)}",
+                            senderIds = listOf(currentUser.id)
+                        )
+                    )
+                    confirmInvite = false
+                },
+                onCancel = { confirmInvite = false },
+                Modifier.weight(1f)
+            )
+        }
+    }
+}

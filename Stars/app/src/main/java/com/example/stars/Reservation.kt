@@ -1,10 +1,13 @@
+/**
+ * Data classes representing a campsite reservation in the database
+ */
 package com.example.stars
 
 /**
  * Possible statuses of a reservation
  */
 enum class ReservationStatus {
-    INVITED, ACCEPTED, DECLINED, CANCELLED_BY_ENTRANT, CANCELLED_BY_OWNER
+    INVITED, ACCEPTED, CANCELLED_BY_ENTRANT, CANCELLED_BY_OWNER
 }
 
 /**
@@ -17,13 +20,21 @@ enum class ReservationStatus {
  * @param campsiteId the unique ID of the campsite the reservation is for
  */
 data class Reservation (
-    val id: String = "",
+    override val id: String = "",
     val timeRange: EpochRange = EpochRange(),
     val status: ReservationStatus = ReservationStatus.INVITED,
     val entrantId: String = "",
-    val campsiteId: String = ""
-) {
+    val campsiteId: String = "",
+    val lotteryId: String = ""
+): UniqueIdentifier {
     companion object UniqueId {
+        /**
+         * Generate a unique document id
+         *
+         * @param entrantId id of reservation holder
+         * @param campsiteId id of reserved campsite
+         * @param timeRange start and end of reservation in epoch millis
+         */
         fun uniqueIdFrom(entrantId: String, campsiteId: String, timeRange: EpochRange): String {
             return "${entrantId}_${campsiteId}_${timeRange.start}_${timeRange.end}"
         }

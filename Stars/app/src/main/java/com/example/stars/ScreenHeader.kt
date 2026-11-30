@@ -1,3 +1,6 @@
+/*
+Helper composables for a generic proxy header
+ */
 package com.example.stars
 
 import androidx.compose.foundation.background
@@ -13,8 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -38,13 +42,13 @@ fun ScreenHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .background(StarsColors.White)
+            .background(StarsColors.Surface)
             .statusBarsPadding(),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.Bottom
     ) {
         // Back button
-        BackButton(navController)
+        BackButton(navController, tint = StarsColors.OnSurface)
 
         Spacer(Modifier.width(12.dp))
 
@@ -53,7 +57,11 @@ fun ScreenHeader(
             text = title,
             fontSize = 32.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = StarsColors.Purple,
+            color = StarsColors.OnSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 34.sp,
+            textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.weight(1.0f))

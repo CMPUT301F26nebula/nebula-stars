@@ -38,7 +38,7 @@ android {
 }
 
 dependencies {
-    implementation("io.coil-kt:coil-compose:2.7.0") // for images
+    //implementation("io.coil-kt:coil-compose:2.7.0") // for images
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -69,7 +69,13 @@ dependencies {
     implementation(libs.compose.material.icons)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.7.0")
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-functions")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.6.1")
 
     // QR code generation
     implementation("com.google.zxing:core:3.5.3")
+
+    // QR code scanning
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }
