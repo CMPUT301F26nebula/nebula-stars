@@ -3,6 +3,7 @@ Screen to add a new campsite, or update the details for an existing one
  */
 package com.example.stars
 
+import android.R
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -227,7 +228,8 @@ fun UpdateCampsiteScreen(
         ) {
             // Header
             ScreenHeader(
-                navController = navController
+                navController = navController,
+                title = "EDIT CAMPSITE"
             )
 
             // Show a loading circle until the campsite has loaded
@@ -498,11 +500,13 @@ fun UpdateCampsiteScreen(
                                         modifier = Modifier.width(IntrinsicSize.Min),
                                         onClick = {
                                             availabilitySchedule.remove(dateRange)
-                                        }
+                                        },
+                                        shape = RoundedCornerShape(5.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = StarsColors.Accent2)
                                     ) {
                                         Text(
                                             text = "X",
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
                                         )
                                     }
                                 }
@@ -615,7 +619,11 @@ fun UpdateCampsiteScreen(
                                                 )
                                             },
                                             showModeToggle = true,
-                                            modifier = Modifier.fillMaxSize(),
+                                            // Scaled down to fit the dialog so the Saturday column isn't clipped
+                                            // (claude opus 5.5 2026-11-29, prompt: "the updatecampsiteScreena
+                                            // availability date picker has the saturday numbers half cut off.",
+                                            // https://claude.ai/code/cshk_01V7kgqrBGU1Kmunw7sHP8m4BmNPwQGWcbBsx2o5ZFaa6i)
+                                            modifier = Modifier.scaleToFitWidth(360.dp),
                                             focusRequester = null
                                         )
                                     }
@@ -734,7 +742,9 @@ fun UpdateCampsiteScreen(
                                 onClick = {
                                     navController.navigate("qr code/$campsiteId")
                                 },
-                                modifier = Modifier.testTag("viewQRCodeButton")
+                                modifier = Modifier.testTag("viewQRCodeButton").fillMaxWidth().height(48.dp),
+                                colors = ButtonDefaults.buttonColors(StarsColors.Accent3, StarsColors.OnAccent),
+                                shape = buttonShape,
                             ) {
                                 Text("View QR Code")
                             }

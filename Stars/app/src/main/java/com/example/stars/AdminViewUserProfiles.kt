@@ -71,7 +71,7 @@ fun AdminViewUserProfiles(navController: NavController, userRepository: UserRepo
 
         ScreenHeader(
             navController = navController,
-            title = "Users"
+            title = "USERS"
         )
 
         if (!loaded) {

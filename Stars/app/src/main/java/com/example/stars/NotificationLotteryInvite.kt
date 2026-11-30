@@ -47,54 +47,47 @@ fun NotificationLotteryInvite(
         ScreenHeader(Modifier, navController, "Accept Invitation")
 
         if (!lottery.ownerIDs.contains(currentUser.id)) {
-            WaitlistDetails(
-                Modifier.weight(1.0f).fillMaxSize(),
-                navController,
-                lotteryId,
-                currentUser,
-                campsiteRepository,
-                lotteryRepository,
-                notificationRepository
-            )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(StarsColors.Background)
-                    .padding(10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AdminActionOnUser(
-                    confirm = confirmAccept,
-                    action = "Accept",
-                    onRequest = {
-                        confirmAccept = true
-                        confirmDecline = false
-                    },
-                    onConfirm = {
-                        // Adds as owner
-                        lotteryRepository.addOrUpdate(
-                            Lottery(
-                                id = lotteryId,
-                                ownerIDs = lottery.ownerIDs + currentUser.id,
-                                campsiteIDs = lottery.campsiteIDs,
-                                timePeriod = lottery.timePeriod,
-                                deadline = lottery.deadline,
-                                numWinners = lottery.numWinners,
-                                entrantIDs = lottery.entrantIDs,
-                                waitlistCapacity = lottery.waitlistCapacity,
-                                pendingWinnerIDs = lottery.pendingWinnerIDs,
-                                confirmedIDs = lottery.confirmedIDs
-                            )
-                        )
-                        confirmAccept = false
-                        navController.popBackStack()
-                    },
-                    onCancel = { confirmAccept = false },
-                    modifier = Modifier
+            Column(modifier = Modifier.fillMaxSize()) {
+                // weight so the Accept row below is measured first and keeps its space
+                WaitlistDetails(
+                    Modifier.weight(1f),
+                    navController,
+                    lotteryId,
+                    currentUser,
+                    campsiteRepository,
+                    lotteryRepository,
+                    notificationRepository,
+                    true
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AdminActionOnUser(
+                        confirm = confirmAccept,
+                        action = "Accept",
+                        onRequest = {
+                            confirmAccept = true
+                            confirmDecline = false
+                        },
+                        onConfirm = {
+                            lotteryRepository.addOrUpdate(
+                                lottery.copy(ownerIDs = lottery.ownerIDs + currentUser.id)
+                            )
+                            confirmAccept = false
+                            navController.popBackStack()
+                        },
+                        onCancel = { confirmAccept = false },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
+
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
